@@ -60,10 +60,6 @@ jQuery(document).ready(function($) {
 		plugin.find('.media-sync-progress-holder').addClass('is-visible');
 
 
-		// Run in batches
-		// for (var i = 0; i < total; i += batchSize) {
-		// }
-
 		// Run recursively (to avoid stacking too many "pending" ajax calls)
 		runAjax();
 

@@ -117,16 +117,11 @@
     height: auto;
     opacity: 1;
     visibility: visible;
-    /*-moz-transition: all 1s ease-in-out;*/
-    /*-webkit-transition: all 1s ease-in-out;*/
-    /*-o-transition: all 1s ease-in-out;*/
-    /*transition: all 1s ease-in-out;*/
 }
 
 /* Highlight row that was imported successfully */
 .main-media-sync-page tr.media-sync-list-file.highlight-success td,
 .main-media-sync-page tr.media-sync-list-file.highlight-success th {
-    /*background: rgba(253, 228, 17, 0.44);*/
     background: #fff7b7;
 }
 /* Highlight row that was imported with error */
@@ -135,11 +130,6 @@
     background: #fb9e9e;
 }
 
-
-.main-media-sync-page tr.media-sync-list-file.is-dir.is-empty-yes td,
-.main-media-sync-page tr.media-sync-list-file.is-dir.is-empty-yes th {
-    /*color: #aaa;*/
-}
 
 .main-media-sync-page tr.media-sync-list-file .media-sync-toggle-row {
     font-size: 26px;
@@ -242,7 +232,11 @@
 }
 
 
-
+.main-media-sync-page .media-sync-no-results {
+    font-size: 14px;
+    padding: 20px 5px;
+    margin: 0;
+}
 
 .main-media-sync-page .widefat tfoot td.check-column,
 .main-media-sync-page .widefat thead td.check-column {
