@@ -1,10 +1,10 @@
-<?
+<?php
 
 /**
  * Plugin Name: Media Sync
- * Plugin URI: https://github.com/erolsk8/media-sync
+ * Plugin URI: https://wordpress.org/plugins/media-sync/
  * Description: Simple plugin to scan uploads directory and bring files to Media Library
- * Version: 0.1.0
+ * Version: 0.1.1
  * Author: Erol Živina
  * Author URI: https://github.com/erolsk8
  * License: GPLv2+
@@ -25,7 +25,7 @@ add_filter( 'plugin_action_links_' . plugin_basename(__FILE__), 'media_sync_link
 /**
  * Add link below plugin name on 'Plugins' page
  *
- * @since 1.0
+ * @since 0.1.0
  */
 function media_sync_link_to_main_plugin_page( $links ) {
     $links[] = '<a href="'. esc_url( get_admin_url(null, 'upload.php?page=media-sync-page') ) .'">Media Sync</a>';
@@ -39,7 +39,7 @@ add_action( 'admin_menu', 'media_sync_add_menu_items' );
 /**
  * Add menu item for this plugin
  *
- * @since 1.0
+ * @since 0.1.0
  */
 function media_sync_add_menu_items() {
     // Add sub item to Media menu
@@ -57,7 +57,7 @@ add_action( 'admin_enqueue_scripts', 'media_sync_load_admin_scripts', 100 );
 /**
  * Load Admin CSS and JS files
  *
- * @since 1.0
+ * @since 0.1.0
  * @return void
  */
 function media_sync_load_admin_scripts( $hook ) {
@@ -85,7 +85,7 @@ add_action( 'wp_ajax_media_sync_import_files', 'media_sync_import_files' );
 /**
  * Ajax action to import selected file
  *
- * @since 1.0
+ * @since 0.1.0
  * @return void
  */
 function media_sync_import_files() {
@@ -97,9 +97,10 @@ function media_sync_import_files() {
 /**
  * Main function for "Media Sync" page
  *
- * @since 1.0
+ * @since 0.1.0
  * @return void
  */
 function media_sync_main_page() {
     MediaSync::media_sync_main_page();
 }
+?>
