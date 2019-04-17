@@ -183,6 +183,8 @@ if ( !class_exists( 'MediaSync' ) ) :
                 $url_attr .= ' class="js-toggle-row"';
             }
 
+            $is_trash = isset($item['file_status']) && $item['file_status'] === 'trash';
+
             $row_id = "media-sync-item-" . $item['alias'];
             ?>
 
@@ -225,8 +227,10 @@ if ( !class_exists( 'MediaSync' ) ) :
                     <?php endif; ?>
 
                     <?php if ($has_file_id) : ?>
-                        <span class="media-sync-already-in-db"> - <?= __('Already in', 'media-sync') ?> <a
-                                    href="<?= $url ?>" class="dashicons dashicons-admin-media" target="_blank"></a></span>
+                        <span class="media-sync-already-in-db"> - <?= __('Already in', 'media-sync') ?>
+                            <a href="<?= $url ?>" class="dashicons dashicons-admin-media" target="_blank"></a>
+                            <?= $is_trash ? ' (' . __('In Trash', 'media-sync') . ')' : '' ?>
+                        </span>
                     <?php endif; ?>
                 </td>
             </tr>
@@ -293,13 +297,22 @@ if ( !class_exists( 'MediaSync' ) ) :
                                 // Check the type of file. We'll use this as the 'post_mime_type'.
                                 $filetype = wp_check_filetype( basename( $absolute_path ), null );
 
+                                // Get the file date.
+                                $post_date = date( 'Y-m-d H:i:s', filemtime( $absolute_path ) );
+
+                                // If for whatever reason not found, use current date.
+                                if(!$post_date) {
+                                    $post_date = date( 'Y-m-d H:i:s' );
+                                }
+
                                 // Prepare an array of post data for the attachment.
                                 $attachment = array(
                                     'guid'           => get_site_url() . $relative_path,
                                     'post_mime_type' => $filetype['type'],
                                     'post_title'     => preg_replace( '/\.[^.]+$/', '', basename( $relative_path ) ),
                                     'post_content'   => '',
-                                    'post_status'    => 'inherit'
+                                    'post_status'    => 'inherit',
+                                    'post_date'      => $post_date
                                 );
 
                                 // Insert the attachment.
@@ -404,12 +417,13 @@ if ( !class_exists( 'MediaSync' ) ) :
                 } else {
 
                     $relative_path = str_replace(get_home_path(), DIRECTORY_SEPARATOR, $full_path);
-                    $file_id = isset($files_in_db[$relative_path]) && !empty($files_in_db[$relative_path]) &&
-                    !empty($files_in_db[$relative_path]['id']) ? $files_in_db[$relative_path]['id'] : false;
+                    $file_in_db = isset($files_in_db[$relative_path]) && !empty($files_in_db[$relative_path]) ?
+                        $files_in_db[$relative_path] : false;
 
                     $item['relative_path'] = $relative_path;
                     $item['url'] = get_site_url() . $relative_path;
-                    $item['file_id'] = $file_id;
+                    $item['file_id'] = $file_in_db && !empty($file_in_db['id']) ? $file_in_db['id'] : false;
+                    $item['file_status'] = $file_in_db && !empty($file_in_db['status']) ? $file_in_db['status'] : false;
                 }
 
                 // Add with this "key" for sorting
@@ -442,7 +456,7 @@ if ( !class_exists( 'MediaSync' ) ) :
 
                 $media_query = new WP_Query([
                     'post_type' => 'attachment',
-                    'post_status' => 'inherit',
+                    'post_status' => ['inherit', 'trash'],
                     'posts_per_page' => -1
                 ]);
 
@@ -450,7 +464,8 @@ if ( !class_exists( 'MediaSync' ) ) :
                 foreach ($media_query->posts as $post) {
                     $files[str_replace(get_site_url(), "", wp_get_attachment_url($post->ID))] = [
                         'id' => $post->ID,
-                        'name' => $post->post_title
+                        'name' => $post->post_title,
+                        'status' => $post->post_status
                     ];
                 }
 

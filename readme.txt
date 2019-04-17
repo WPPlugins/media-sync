@@ -5,7 +5,7 @@ Tags: media, sync, import, uploads, database
 Requires at least: 3.0.1
 Tested up to: 5.1.1
 Requires PHP: 5.2.4
-Stable tag: 0.1.4
+Stable tag: 0.1.5
 License: GPLv2+
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -41,6 +41,9 @@ Files that are ignored:
 4. Import completed
 
 == Changelog ==
+
+= 0.1.5 =
+* Date of imported Media Library item is now set based on file modification timestamp
 
 = 0.1.4 =
 * Add plugin localization
