@@ -161,7 +161,7 @@ if ( !class_exists( 'MediaSync' ) ) :
         static public function media_sync_render_row($item)
         {
             $has_file_id = isset($item['file_id']) && $item['file_id'] !== false;
-            $url = $has_file_id ? esc_url(add_query_arg(['post' => $item['file_id'], 'action' => 'edit'], get_admin_url(null, 'post.php'))) : $item['url'];
+            $url = $has_file_id ? esc_url(add_query_arg(array('post' => $item['file_id'], 'action' => 'edit'), get_admin_url(null, 'post.php'))) : $item['url'];
             $url_attr = $item['is_dir'] !== true ? ' target="_blank"' : '';
             $count_children = count($item['children']);
             $cls = 'media-sync-list-file';
@@ -261,7 +261,7 @@ if ( !class_exists( 'MediaSync' ) ) :
             // Get database stuff
             global $wpdb;
 
-            $result = [];
+            $result = array();
 
             if(isset($_POST['media_items']) && !empty($_POST['media_items'])) {
 
@@ -322,15 +322,15 @@ if ( !class_exists( 'MediaSync' ) ) :
                                 $attach_data = wp_generate_attachment_metadata( $attach_id, $absolute_path );
                                 wp_update_attachment_metadata( $attach_id, $attach_data );
 
-                                $result[] = [
+                                $result[] = array(
                                     'row_id' => $media_item['row_id'],
                                     'inserted' => !!$attach_id
-                                ];
+                                );
                             } else {
-                                $result[] = [
+                                $result[] = array(
                                     'row_id' => $media_item['row_id'],
                                     'inserted' => true
-                                ];
+                                );
                             }
                         }
                     }
@@ -354,7 +354,7 @@ if ( !class_exists( 'MediaSync' ) ) :
             $upload_dir = wp_upload_dir();
 
             if(!($upload_dir && $upload_dir['basedir'])) {
-                return [];
+                return array();
             }
 
             return self::media_sync_get_list_of_files($upload_dir['basedir'], $upload_dir['basedir'], self::media_sync_get_files_in_db());
@@ -373,7 +373,7 @@ if ( !class_exists( 'MediaSync' ) ) :
         static private function media_sync_get_list_of_files($current_dir_path, $uploads_dir_path, $files_in_db)
         {
             $obj_rdi = new RecursiveDirectoryIterator($current_dir_path);
-            $tree = [];
+            $tree = array();
             $i = 0;
 
             foreach ($obj_rdi as $full_path => $file) {
@@ -386,7 +386,7 @@ if ( !class_exists( 'MediaSync' ) ) :
                     continue;
                 }
 
-                $children = $file->isDir() ? self::media_sync_get_list_of_files($file->getPathname(), $uploads_dir_path, $files_in_db) : [];
+                $children = $file->isDir() ? self::media_sync_get_list_of_files($file->getPathname(), $uploads_dir_path, $files_in_db) : array();
 
                 if ($file->isDir() && empty($children)) {
                     continue;
@@ -395,12 +395,12 @@ if ( !class_exists( 'MediaSync' ) ) :
                 $uid_backup = uniqid('', true);
 
                 $parents_path = ltrim(str_replace($uploads_dir_path, '', $current_dir_path), DIRECTORY_SEPARATOR);
-                $parents = !empty($parents_path) ? explode(DIRECTORY_SEPARATOR, $parents_path) : [];
+                $parents = !empty($parents_path) ? explode(DIRECTORY_SEPARATOR, $parents_path) : array();
                 $parent_alias = !empty($parents_path) ? sanitize_title(str_replace(DIRECTORY_SEPARATOR, '_', $parents_path), $uid_backup) : '';
                 $alias = sanitize_title($file_name, $uid_backup);
 
 
-                $item = [
+                $item = array(
                     'alias' => (!empty($parent_alias) ? $parent_alias . '_' : '') . $alias,
                     'name' => $file_name,
                     'is_dir' => !!$file->isDir(),
@@ -409,7 +409,7 @@ if ( !class_exists( 'MediaSync' ) ) :
                     'parents' => $parents,
                     'children' => $children,
                     'absolute_path' => $full_path
-                ];
+                );
 
                 if ($file->isDir()) {
                     $item['relative_path'] = '';
@@ -454,19 +454,19 @@ if ( !class_exists( 'MediaSync' ) ) :
 
             if ($files_in_db === false || $cache === false) {
 
-                $media_query = new WP_Query([
+                $media_query = new WP_Query(array(
                     'post_type' => 'attachment',
-                    'post_status' => ['inherit', 'trash'],
+                    'post_status' => array('inherit', 'trash'),
                     'posts_per_page' => -1
-                ]);
+                ));
 
-                $files = [];
+                $files = array();
                 foreach ($media_query->posts as $post) {
-                    $files[str_replace(get_site_url(), "", wp_get_attachment_url($post->ID))] = [
+                    $files[str_replace(get_site_url(), "", wp_get_attachment_url($post->ID))] = array(
                         'id' => $post->ID,
                         'name' => $post->post_title,
                         'status' => $post->post_status
-                    ];
+                    );
                 }
 
                 $files_in_db = $files;
