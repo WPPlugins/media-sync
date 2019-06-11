@@ -3,9 +3,9 @@ Contributors: erolsk8
 Donate link: https://www.paypal.me/erolsk8
 Tags: media, sync, import, uploads, database
 Requires at least: 3.0.1
-Tested up to: 5.1.1
+Tested up to: 5.2
 Requires PHP: 5.4
-Stable tag: 1.0.0
+Stable tag: 1.0.2
 License: GPLv2+
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -41,6 +41,16 @@ Files that are ignored:
 4. Import completed
 
 == Changelog ==
+
+= 1.0.2 =
+* Another fix for get_current_screen error
+
+= 1.0.1 =
+* Fix get_current_screen error
+
+= 1.0.0 =
+* New option to clean up Media Library from items that are missing actual files (using custom Media Library filter)
+* New filter when scanning uploads directory which can help to show only files missing from Media Library
 
 = 0.1.6 =
 * Fix PHP short array syntax
