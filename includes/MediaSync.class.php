@@ -15,6 +15,19 @@ if ( !class_exists( 'MediaSync' ) ) :
     class MediaSync
     {
         /**
+         * Set access level for this plugin, as described here:
+         * https://wordpress.org/support/article/roles-and-capabilities/#capabilities
+         *
+         * @since 1.0.3
+         * @return void
+         */
+        static public function media_sync_plugin_access_capability()
+        {
+            return 'import';
+        }
+
+        
+        /**
          * Render main plugin content
          *
          * @since 0.1.0
@@ -23,7 +36,7 @@ if ( !class_exists( 'MediaSync' ) ) :
         static public function media_sync_main_page()
         {
 
-            if (!current_user_can('update_plugins')) {
+            if (!current_user_can(self::media_sync_plugin_access_capability())) {
                 wp_die(__('You do not have sufficient permissions to access this page.', 'media-sync'));
             }
 
@@ -292,7 +305,7 @@ if ( !class_exists( 'MediaSync' ) ) :
          */
         static public function media_sync_import_files()
         {
-            if (!current_user_can('update_plugins')) {
+            if (!current_user_can(self::media_sync_plugin_access_capability())) {
                 wp_die(__('You do not have sufficient permissions to access this page.', 'media-sync'));
             }
 

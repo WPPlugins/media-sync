@@ -1,11 +1,11 @@
 === Media Sync ===
 Contributors: erolsk8
 Donate link: https://www.paypal.me/erolsk8
-Tags: media, sync, import, uploads, database
+Tags: media, sync, library, import, uploads, database, ftp, server
 Requires at least: 3.0.1
-Tested up to: 5.2
+Tested up to: 5.2.1
 Requires PHP: 5.4
-Stable tag: 1.0.2
+Stable tag: trunk
 License: GPLv2+
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -41,6 +41,9 @@ Files that are ignored:
 4. Import completed
 
 == Changelog ==
+
+= 1.0.3 =
+* Support multisite network by changing required access [capability](https://wordpress.org/support/article/roles-and-capabilities/#capability-vs-role-table) from `update_plugins` to `import`
 
 = 1.0.2 =
 * Another fix for get_current_screen error
