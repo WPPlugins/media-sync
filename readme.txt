@@ -1,7 +1,7 @@
 === Media Sync ===
 Contributors: erolsk8
 Donate link: https://www.paypal.me/erolsk8
-Tags: media, sync, library, import, uploads, database, ftp, server
+Tags: media, sync, import, uploads, ftp
 Requires at least: 3.0.1
 Tested up to: 5.2.1
 Requires PHP: 5.4
@@ -20,7 +20,7 @@ You can also use FTP to upload your files to "uploads" directory and use this pl
 This plugin is still in early development so it has basic functionality, but more features will be added if there is some interest for that.
 
 = Why I created this plugin =
-I once copied WordPress site to a different server and Media Library ended up being empty, even tho all files were in "uploads" directory and database was copied. So I had to use some other plugin which required me to manually enter each directory and import files in batches per each director. But I needed something to just import everything at once, so I created this plugin.
+I once copied WordPress site to a different server and Media Library ended up being empty, even tho all files were in "uploads" directory and database was copied. So I had to use some other plugin which required me to manually enter each directory and import files in batches per each directory. But I needed something to just import everything at once, so I created this plugin.
 
 Files that are ignored:
 - index.php,
@@ -41,6 +41,9 @@ Files that are ignored:
 4. Import completed
 
 == Changelog ==
+
+= 1.0.4 =
+* Reduce the number of items to import per batch
 
 = 1.0.3 =
 * Support multisite network by changing required access [capability](https://wordpress.org/support/article/roles-and-capabilities/#capability-vs-role-table) from `update_plugins` to `import`

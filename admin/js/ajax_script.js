@@ -22,21 +22,23 @@ jQuery(document).ready(function($) {
 		var batch;
 		var counter = 0;
 
-		// Shouldn't go above 50 because that could reach 30 sec (max was 25 s while testing)
-		var batchSize = 50;
-		if(total < 1000) {
-			batchSize = 25;
-		}
-		if(total < 100) {
-			batchSize = 10;
-		}
-		if(total < 10) {
-			batchSize = 1;
-		}
-
 		if(total <= 0) {
 			return false;
 		}
+
+		// Shouldn't go above 50 because that could reach 30 sec (max was 25 s while testing)
+		// Actually, don't go above 10 items per batch
+		var batchSize = 1;
+		if (total > 10) {
+			batchSize = 5;
+		}
+		if (total > 100) {
+			batchSize = 10;
+		}
+		if(total > 1000) {
+			batchSize = 20;
+		}
+		
 
 		// Reset stuff
 		plugin.find('.media-sync-progress').css('width', 0);
