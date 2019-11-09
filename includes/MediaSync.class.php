@@ -15,19 +15,6 @@ if ( !class_exists( 'MediaSync' ) ) :
     class MediaSync
     {
         /**
-         * Set access level for this plugin, as described here:
-         * https://wordpress.org/support/article/roles-and-capabilities/#capabilities
-         *
-         * @since 1.0.3
-         * @return void
-         */
-        static public function media_sync_plugin_access_capability()
-        {
-            return 'import';
-        }
-
-        
-        /**
          * Render main plugin content
          *
          * @since 0.1.0
@@ -36,7 +23,7 @@ if ( !class_exists( 'MediaSync' ) ) :
         static public function media_sync_main_page()
         {
 
-            if (!current_user_can(self::media_sync_plugin_access_capability())) {
+            if(!MediaSync::media_sync_user_has_general_access()) {
                 wp_die(__('You do not have sufficient permissions to access this page.', 'media-sync'));
             }
 
@@ -100,10 +87,21 @@ if ( !class_exists( 'MediaSync' ) ) :
                                     <button class="button button-primary js-import-selected"><?= __('Import Selected', 'media-sync') ?></button>
                                     <span class="spinner import-spinner"></span>
 
-                                    <span class="media-sync-dry-run-holder">
-                                        <input type="checkbox" id="dry-run" name="dry_run" checked="checked" />
-                                        <label for="dry-run"><?= __('Dry Run (test without making database changes)', 'media-sync') ?></label>
-                                    </span>
+                                    <div class="import-options">
+                                        <div class="import-option-date-type">
+                                            <label><?= __('Date/time to set for newly imported files', 'media-sync') ?>:</label>
+                                            <?= self::media_sync_render_post_date_option( 'file_post_date' ) ?>
+                                        </div>
+                                        
+                                        <?php if ( !!get_option( 'ms_sg_use_dry_run', 1 ) ) : ?>
+                                            <div class="media-sync-dry-run-holder">
+                                                <input type="checkbox" id="dry-run" name="dry_run" checked="checked" />
+                                                <label for="dry-run"><?= __('Dry Run (test without making database changes)', 'media-sync') ?></label>
+                                            </div>
+                                        <?php else: ?>
+                                            <input type="hidden" name="dry_run" value="" />
+                                        <?php endif; ?>
+                                    </div>
                                 </div>
                             <?php endif; ?>
                         </div>
@@ -180,6 +178,134 @@ if ( !class_exists( 'MediaSync' ) ) :
 
 
         /**
+         * Prepare plugin settings
+         *
+         * @since 1.1.0
+         * @return void
+         */
+        static public function media_sync_options_setup()
+        {
+            if ( !current_user_can( 'manage_options' ) ) {
+                return false;
+            }
+
+            // From this plugin
+            add_option( 'ms_sg_use_dry_run', 1 );
+            add_option( 'ms_sg_file_post_date', 'default' );
+            register_setting( 'media-sync-settings-group', 'ms_sg_use_dry_run' );
+            register_setting( 'media-sync-settings-group', 'ms_sg_file_post_date' );
+
+            // From Add-On
+            do_action('media_sync_extended_advanced_options_register');
+        }
+
+
+        /**
+         * Render plugin settings
+         *
+         * @since 1.1.0
+         * @return void
+         */
+        static public function media_sync_options_page()
+        {
+            if ( !current_user_can( 'manage_options' ) ) {
+                return false;
+            }
+            ?>
+            <div class="wrap media-sync-page-settings">
+                <h1><?= __('Media Sync Settings', 'media-sync') ?></h1>
+
+                <form method="post" action="options.php">
+                    <?php 
+                    // From this plugin
+                    settings_fields( 'media-sync-settings-group' );
+                    do_settings_sections( 'media-sync-settings-group' );
+                    ?>
+
+                    <table class="form-table">
+                        <tbody>
+                            <?php 
+                            // From this plugin
+                            ?>
+                            <tr>
+                                <th scope="row">
+                                    <label><?= __('Dry Run', 'media-sync') ?></label>
+                                </th>
+                                <td>
+                                    <fieldset>
+                                        <label for="ms-sg-use-dry-run">
+                                            <?php $checked = checked( 1, get_option( 'ms_sg_use_dry_run' ), false ); ?>
+                                            <input type="checkbox" name="ms_sg_use_dry_run" id="ms-sg-use-dry-run" value="1" <?= $checked ?>>
+                                            <?= __('Show "Dry Run" option', 'media-sync') ?>
+                                        </label>
+                                    </fieldset>
+                                </td>
+                            </tr>
+                            <tr>
+                                <th scope="row">
+                                    <label><?= __('Preselected / default value for file date', 'media-sync') ?></label>
+                                </th>
+                                <td>
+                                    <?= self::media_sync_render_post_date_option( 'ms_sg_file_post_date' ) ?>
+                                </td>
+                            </tr>
+                            <?php
+                            // From Add-On
+                            do_action('media_sync_extended_advanced_options_render');
+                            ?>
+                        </tbody>
+                    </table>
+
+                    <?php submit_button(); ?>
+                </form>
+            </div>
+            <?php 
+        }
+
+
+        /**
+         * Render option for selecting post date
+         *
+         * @since 1.1.0
+         * @param $name string Field name
+         * @return void
+         */
+        static public function media_sync_render_post_date_option($name)
+        {
+            $selected = get_option( 'ms_sg_file_post_date' );
+
+            if(isset($_GET['file_post_date'])) { 
+                $selected = $_GET['file_post_date'];
+            }
+            ?>
+            <fieldset>
+                <div class="import-option-date-type-item">
+                    <label>
+                        <input type="radio" name="<?= $name ?>" value="default" <? checked( 'default', $selected ) ?>> 
+                        <span><?= __('Default') ?></span>
+                    </label>
+                    <p class="description"><?= __("Defaults to what WordPress uses - current time.", 'media-sync') ?></p></label>
+                </div>
+                <div class="import-option-date-type-item">
+                    <label>
+                        <input type="radio" name="<?= $name ?>" value="file_time" <? checked( 'file_time', $selected ) ?>> 
+                        <span><?= __('File time') ?></span>
+                    </label>
+                    <p class="description"><?= __("File modification timestamp - when it was last modified.", 'media-sync') ?></p></label>
+                </div>
+                <div class="import-option-date-type-item">
+                    <label>
+                        <input type="radio" name="<?= $name ?>" value="smart_file_time" <? checked( 'smart_file_time', $selected ) ?>> 
+                        <span><?= __('Smart file time') ?></span>
+                    </label>
+                    <p class="description"><?= sprintf(__("If file timestamp does not match the folder in which it is - it will construct the date/time based on the folder: %s.", 'media-sync'), '{year}-{month}-01 00:00:00') ?></p>
+                </div>
+            </fieldset>
+            <?php
+        }
+
+
+        /**
          * Render table header and footer
          *
          * @since 0.1.0
@@ -203,6 +329,7 @@ if ( !class_exists( 'MediaSync' ) ) :
             </<?= $tag ?>>
             <?php
         }
+
 
         /**
          * Render table row for each file or directory
@@ -305,7 +432,7 @@ if ( !class_exists( 'MediaSync' ) ) :
          */
         static public function media_sync_import_files()
         {
-            if (!current_user_can(self::media_sync_plugin_access_capability())) {
+            if(!MediaSync::media_sync_user_has_general_access()) {
                 wp_die(__('You do not have sufficient permissions to access this page.', 'media-sync'));
             }
 
@@ -325,6 +452,7 @@ if ( !class_exists( 'MediaSync' ) ) :
                 $files_in_db = self::media_sync_get_files_in_db();
 
 
+                $post_date_type = isset($_POST['file_post_date']) ? $_POST['file_post_date'] : get_option( 'ms_sg_file_post_date', 'default' );
                 $dry_run = isset($_POST['dry_run']) && json_decode($_POST['dry_run']) === true;
 
                 foreach ($_POST['media_items'] as $media_item) {
@@ -350,23 +478,22 @@ if ( !class_exists( 'MediaSync' ) ) :
                                 // Check the type of file. We'll use this as the 'post_mime_type'.
                                 $filetype = wp_check_filetype( basename( $absolute_path ), null );
 
-                                // Get the file date.
-                                $post_date = date( 'Y-m-d H:i:s', filemtime( $absolute_path ) );
-
-                                // If for whatever reason not found, use current date.
-                                if(!$post_date) {
-                                    $post_date = date( 'Y-m-d H:i:s' );
-                                }
-
                                 // Prepare an array of post data for the attachment.
                                 $attachment = array(
                                     'guid'           => get_site_url() . $relative_path,
                                     'post_mime_type' => $filetype['type'],
                                     'post_title'     => preg_replace( '/\.[^.]+$/', '', basename( $relative_path ) ),
                                     'post_content'   => '',
-                                    'post_status'    => 'inherit',
-                                    'post_date'      => $post_date
+                                    'post_status'    => 'inherit'
                                 );
+
+                                // Try to get post date based on settings - "Default" option will not set anything, so WP can use defaults
+                                $post_date = self::media_sync_post_date($absolute_path, $post_date_type);
+
+                                if(!empty($post_date)) {
+                                    $attachment['post_date'] = $post_date;
+                                    $attachment['post_date_gmt'] = $post_date;
+                                }
 
                                 // Insert the attachment.
                                 $attach_id = wp_insert_attachment( $attachment, $absolute_path );
@@ -393,6 +520,76 @@ if ( !class_exists( 'MediaSync' ) ) :
             echo json_encode($result);
 
             wp_die(); // Must have for Ajax calls
+        }
+
+
+        /**
+         * Returns post date for file being imported based on selected option
+         * 
+         * @since 1.1.0
+         * @param $file_path string Absolute path to file being imported
+         * @param $type string Selected option telling which date to find [default|file_time|smart_file_time]
+         * @return $post_date string
+         */
+        static public function media_sync_post_date($file_path, $type)
+        {
+            // Default is empty string so that WordPress can set its default value (current date)
+            $post_date = '';
+
+            try {
+
+                // Take "time modified" of file being imported
+                $file_timestamp = filemtime( $file_path );
+                if($file_timestamp) {
+
+                    // Convert to datetime
+                    $file_time = date( 'Y-m-d H:i:s', $file_timestamp );
+                    if($file_time) {
+
+                        // For "File time" option - return file time
+                        if($type === 'file_time') {
+                            $post_date = $file_time;
+                        }
+
+                        // For "Smart file time" option - determine post date by comparing file's modified date with folder in which it is
+                        if($type === 'smart_file_time') {
+                            // Use file time as a fallback
+                            $post_date = $file_time;
+
+                            // Compare the file date with the folder date structure
+                            // Try to extract year and month from file path
+                            preg_match('/(\d{4})\/(\d{2})/', $file_path, $matches);
+                            if ( $matches != false ) {
+                                $year_and_month = $matches[1] . '-' . $matches[2];
+                                $folder_time = $year_and_month . '-' . '01' . ' 00:00:00';
+
+                                // If what we found for folder date is a date (double check for regex above)
+                                if ( date('Y-m-d H:i:s', strtotime( $folder_time )) == $folder_time ) {
+
+                                    // If file's year and month values do not match with folder's year and month
+                                    if ( date( 'Y-m', $file_timestamp ) != $year_and_month ) {
+                                        // Use the folder date instead
+                                        $post_date = $folder_time;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+
+                // Receive external function for setting custom post date
+                $external = apply_filters('media_sync_filter_post_date', $post_date, $file_path, $type );
+
+                // Return received custom post date if it's empty string or a date
+                if( is_string($external) && ($external === '' || ( date('Y-m-d H:i:s', strtotime( $external )) == $external) ) ) {
+                    $post_date = $external;
+                }
+
+                return $post_date;
+            } catch ( Exception $e ) {
+                return $post_date;
+            }
         }
 
 
@@ -504,13 +701,13 @@ if ( !class_exists( 'MediaSync' ) ) :
         /**
          * Get list of files that are already in database
          *
-         * Caching does not seem to work
+         * Caching does not seem to work, disabled for now
          *
          * @since 0.1.0
          * @param $cache bool Could be used to skip cache and get new values (only for first import batch for example)
          * @return $files_in_db array
          */
-        static private function media_sync_get_files_in_db($cache = true)
+        static private function media_sync_get_files_in_db($cache = false)
         {
             $files_in_db = wp_cache_get('media_sync_get_files_in_db', '', true);
 
@@ -536,6 +733,22 @@ if ( !class_exists( 'MediaSync' ) ) :
             }
 
             return $files_in_db;
+        }
+
+        
+        /**
+         * Check if logged in user has access
+         *
+         * @since 1.1.0
+         * @return {boolean}
+         */
+        static public function media_sync_user_has_general_access() 
+        {
+            if ( !current_user_can( 'import' ) ) {
+                return false;
+            }
+
+            return true;
         }
     }
 endif; // End if class_exists check.

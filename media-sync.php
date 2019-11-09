@@ -4,7 +4,7 @@
  * Plugin Name: Media Sync
  * Plugin URI: https://wordpress.org/plugins/media-sync/
  * Description: Simple plugin to scan uploads directory and bring files to Media Library.
- * Version: 1.0.4
+ * Version: 1.1.0
  * Author: Erol Živina
  * Author URI: https://github.com/erolsk8
  * License: GPLv2+
@@ -42,9 +42,23 @@ add_action( 'admin_menu', 'media_sync_add_menu_items' );
  * @since 0.1.0
  */
 function media_sync_add_menu_items() {
+
     $title = __('Media Sync', 'media-sync');
+
     // Add sub item to Media menu
-    add_media_page( $title, $title, MediaSync::media_sync_plugin_access_capability(), 'media-sync-page', 'media_sync_main_page' );
+    if(MediaSync::media_sync_user_has_general_access()) {
+        add_media_page( $title, $title, 'read', 'media-sync-page', 'media_sync_main_page' );
+    }
+
+    // Show options menu only if user can manage options
+    if ( current_user_can( 'manage_options' ) ) {
+
+        // Add sub item to Settings menu
+        add_options_page( $title, $title, 'manage_options', 'media-sync-options', 'media_sync_options_page' );
+
+        // Prepare plugin settings
+        add_action( 'admin_init', 'media_sync_options_setup' );
+    }
 }
 
 
@@ -188,6 +202,9 @@ function media_sync_missing_media_library_apply_filter($query)
         // Get absolute path for this file
         $absolute_path = get_home_path() . str_replace(get_site_url(), "", wp_get_attachment_url($id));
 
+        // Strip double slashes (//) in absolute path
+        $absolute_path = preg_replace('/([^:])(\/{2,})/', '$1/', $absolute_path);
+
         // If file doesn't actually exists (if it's missing)
         if (!file_exists($absolute_path)) {
             $missing_files[] = $id;
@@ -195,13 +212,12 @@ function media_sync_missing_media_library_apply_filter($query)
     }
 
     // Apply appropriate filter
-    if (!empty($missing_files)) {
-        if ($missing === 'yes') {
-            $query->set('post__in', $missing_files);
-        }
-        if ($missing === 'no') {
-            $query->set('post__not_in', $missing_files);
-        }
+    if ($missing === 'yes') {
+        $query->set('post__in', !empty($missing_files) ? $missing_files : [0]);
+    }
+
+    if ($missing === 'no') {
+        $query->set('post__not_in', $missing_files);
     }
 }
 
@@ -215,4 +231,28 @@ function media_sync_missing_media_library_apply_filter($query)
  */
 function media_sync_main_page() {
     MediaSync::media_sync_main_page();
+}
+
+
+
+/**
+ * Render settings page
+ *
+ * @since 1.1.0
+ * @return void
+ */
+function media_sync_options_page() {
+    MediaSync::media_sync_options_page();
+}
+
+
+
+/**
+ * Prepare plugin settings
+ *
+ * @since 1.1.0
+ * @return void
+ */
+function media_sync_options_setup() {
+    MediaSync::media_sync_options_setup();
 }

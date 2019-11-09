@@ -17,17 +17,39 @@
 
 
 .main-media-sync-page .media-sync-button-holder {
-    margin: 20px 0;
+    margin: 25px 0;
 }
 
 .main-media-sync-page .media-sync-button-holder .import-spinner {
     float: none;
-    margin-top: -2px;
+}
+
+.main-media-sync-page .import-options {
+    margin: 25px 0;
+}
+.main-media-sync-page .import-option-date-type {
+    margin: 10px 0;
+}
+.main-media-sync-page .import-option-date-type .import-option-date-type-item {
+    margin: 10px 0;
+}
+.main-media-sync-page .import-option-date-type .import-option-date-type-item label {
+    display: block;
+    margin: 0 0 5px;
+}
+.main-media-sync-page .import-option-date-type .import-option-date-type-item .description {
+    color: #999;
+    margin: 5px 0 5px 25px;
 }
 
 .main-media-sync-page .media-sync-button-holder .media-sync-dry-run-holder {
     display: block;
     padding: 12px 0 0;
+}
+.main-media-sync-page .media-sync-button-holder .media-sync-dry-run-holder label {
+    display: inline-block;
+    vertical-align: top;
+    margin-top: -1px;
 }
 
 
@@ -68,7 +90,7 @@
     font-size: 15px;
 }
 .main-media-sync-page .media-sync-state.media-sync-state-note {
-    color: #aaa;
+    color: #999;
     padding: 10px 0 5px;
 }
 
@@ -162,7 +184,7 @@
     min-width: 18px;
 }
 .main-media-sync-page tr.media-sync-list-file .media-sync-num-items {
-    color: #aaa;
+    color: #999;
     font-size: 12px;
     margin-left: 5px;
 }
@@ -253,4 +275,22 @@
 
 .main-media-sync-page .widefat tbody th.check-column {
     padding-top: 9px;
+}
+
+
+
+
+.media-sync-page-settings .media-sync-options-install-add-on-message {
+    padding: 20px 0 5px;
+}
+
+.media-sync-page-settings .form-table input[type=text] {
+    width: 100%;
+    max-width: 400px;
+}
+.media-sync-page-settings .import-option-date-type-item {
+    margin: 0 0 10px;
+}
+.media-sync-page-settings .import-option-date-type-item .description {
+    margin: 0;
 }

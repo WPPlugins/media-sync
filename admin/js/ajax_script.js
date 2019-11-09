@@ -11,6 +11,7 @@ jQuery(document).ready(function($) {
 		var btn = $(this);
 		var form = files.find('form');
 		var dryRun = !!form.find('input[name="dry_run"]').prop('checked');
+		var filePostDate = form.find('input[name="file_post_date"]:checked').val();
 		var selectedItems = form.find('.is-file.is-in-db-no input[type="checkbox"]:checked');
 		var items = selectedItems.map(function(index, checkbox) {
 			return {
@@ -79,6 +80,7 @@ jQuery(document).ready(function($) {
 						'action': 'media_sync_import_files',
 						'security': ajax_data.security,
 						'dry_run': dryRun,
+						'file_post_date': filePostDate,
 						'media_items': batch
 					},
 					dataType: 'json',
