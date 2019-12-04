@@ -39,7 +39,15 @@ Files that are ignored:
 3. Import to Media Library in progress
 4. Import completed
 
+== Frequently Asked Questions ==
+Q: Stuck at importing / spins endlessly
+A: Please try to increase `max_execution_time` in `php.ini` on server (as described [here](https://thimpress.com/knowledge-base/how-to-increase-maximum-execution-time-for-wordpress-site/)).
+
 == Changelog ==
+
+= 1.1.1 =
+* Reduce the maximum number of items to import per batch from 20 to 10.
+So batch sizes are now: 1 (importing 1 to 10 items); 5 (importing 11 to 100 items) or 10 (importing more than 100 items)
 
 = 1.1.0 =
 * [IMPORTANT] Date of imported Media Library items now defaults to the current date.

@@ -36,9 +36,6 @@ jQuery(document).ready(function($) {
 		if (total > 100) {
 			batchSize = 10;
 		}
-		if(total > 1000) {
-			batchSize = 20;
-		}
 		
 
 		// Reset stuff
