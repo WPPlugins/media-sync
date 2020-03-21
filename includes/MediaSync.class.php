@@ -282,23 +282,23 @@ if ( !class_exists( 'MediaSync' ) ) :
                 <div class="import-option-date-type-item">
                     <label>
                         <input type="radio" name="<?= $name ?>" value="default" <? checked( 'default', $selected ) ?>> 
-                        <span><?= __('Default') ?></span>
+                        <span><?= __('Default', 'media-sync') ?></span>
                     </label>
-                    <p class="description"><?= __("Defaults to what WordPress uses - current time.", 'media-sync') ?></p></label>
+                    <p class="description"><?= __('Defaults to what WordPress uses - current time.', 'media-sync') ?></p></label>
                 </div>
                 <div class="import-option-date-type-item">
                     <label>
                         <input type="radio" name="<?= $name ?>" value="file_time" <? checked( 'file_time', $selected ) ?>> 
-                        <span><?= __('File time') ?></span>
+                        <span><?= __('File time', 'media-sync') ?></span>
                     </label>
-                    <p class="description"><?= __("File modification timestamp - when it was last modified.", 'media-sync') ?></p></label>
+                    <p class="description"><?= __('File modification timestamp - when it was last modified.', 'media-sync') ?></p></label>
                 </div>
                 <div class="import-option-date-type-item">
                     <label>
                         <input type="radio" name="<?= $name ?>" value="smart_file_time" <? checked( 'smart_file_time', $selected ) ?>> 
-                        <span><?= __('Smart file time') ?></span>
+                        <span><?= __('Smart file time', 'media-sync') ?></span>
                     </label>
-                    <p class="description"><?= sprintf(__("If file timestamp does not match the folder in which it is - it will construct the date/time based on the folder: %s.", 'media-sync'), '{year}-{month}-01 00:00:00') ?></p>
+                    <p class="description"><?= sprintf(__('If file timestamp does not match the folder in which it is - it will construct the date/time based on the folder: %s.', 'media-sync'), '{year}-{month}-01 00:00:00') ?></p>
                 </div>
             </fieldset>
             <?php
@@ -446,7 +446,7 @@ if ( !class_exists( 'MediaSync' ) ) :
             if(isset($_POST['media_items']) && !empty($_POST['media_items'])) {
 
                 // Make sure that this file is included, as wp_generate_attachment_metadata() depends on it.
-                require_once( ABSPATH . 'wp-admin/includes/image.php' );
+                require_once( ABSPATH . 'wp-admin' . DIRECTORY_SEPARATOR . 'includes' . DIRECTORY_SEPARATOR . 'image.php' );
 
 
                 $files_in_db = self::media_sync_get_files_in_db();
@@ -471,29 +471,31 @@ if ( !class_exists( 'MediaSync' ) ) :
                         // Check if file is already in database
                         if(!$is_in_db) {
 
+                            // Prepare data to be saved to `wp_posts` and `wp_postmeta`
+
+                            // Check the type of file. We'll use this as the 'post_mime_type'.
+                            $filetype = wp_check_filetype( basename( $absolute_path ), null );
+
+                            // Prepare an array of post data for the attachment.
+                            $attachment = array(
+                                'guid'           => get_site_url() . $relative_path,
+                                'post_mime_type' => $filetype['type'],
+                                'post_title'     => preg_replace( '/\.[^.]+$/', '', basename( $relative_path ) ),
+                                'post_content'   => '',
+                                'post_status'    => 'inherit'
+                            );
+
+                            // Try to get post date based on settings - "Default" option will not set anything, so WP can use defaults
+                            $post_date = self::media_sync_post_date($absolute_path, $post_date_type);
+
+                            if(!empty($post_date)) {
+                                $attachment['post_date'] = $post_date;
+                                $attachment['post_date_gmt'] = $post_date;
+                            }
+
                             if(!$dry_run) {
 
                                 // Import file to database (`wp_posts` and `wp_postmeta`)
-
-                                // Check the type of file. We'll use this as the 'post_mime_type'.
-                                $filetype = wp_check_filetype( basename( $absolute_path ), null );
-
-                                // Prepare an array of post data for the attachment.
-                                $attachment = array(
-                                    'guid'           => get_site_url() . $relative_path,
-                                    'post_mime_type' => $filetype['type'],
-                                    'post_title'     => preg_replace( '/\.[^.]+$/', '', basename( $relative_path ) ),
-                                    'post_content'   => '',
-                                    'post_status'    => 'inherit'
-                                );
-
-                                // Try to get post date based on settings - "Default" option will not set anything, so WP can use defaults
-                                $post_date = self::media_sync_post_date($absolute_path, $post_date_type);
-
-                                if(!empty($post_date)) {
-                                    $attachment['post_date'] = $post_date;
-                                    $attachment['post_date_gmt'] = $post_date;
-                                }
 
                                 // Insert the attachment.
                                 $attach_id = wp_insert_attachment( $attachment, $absolute_path );
@@ -557,9 +559,9 @@ if ( !class_exists( 'MediaSync' ) ) :
                             $post_date = $file_time;
 
                             // Compare the file date with the folder date structure
-                            // Try to extract year and month from file path
-                            preg_match('/(\d{4})\/(\d{2})/', $file_path, $matches);
-                            if ( $matches != false ) {
+                            // Try to extract year and month from file path (e.g. "2020/02" or "2020\02")
+                            preg_match('/(\d{4})[\/|\\\\](\d{2})/', $file_path, $matches);
+                            if ( !empty($matches) ) {
                                 $year_and_month = $matches[1] . '-' . $matches[2];
                                 $folder_time = $year_and_month . '-' . '01' . ' 00:00:00';
 

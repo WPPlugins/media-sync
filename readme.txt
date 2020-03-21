@@ -1,9 +1,9 @@
 === Media Sync ===
 Contributors: erolsk8
 Donate link: https://www.paypal.me/erolsk8
-Tags: media, sync, import, uploads, ftp
+Tags: media, uploads, import, ftp, server
 Requires at least: 3.0.1
-Tested up to: 5.3
+Tested up to: 5.4
 Requires PHP: 5.4
 Stable tag: trunk
 License: GPLv2+
@@ -44,6 +44,9 @@ Q: Stuck at importing / spins endlessly
 A: Please try to increase `max_execution_time` in `php.ini` on server (as described [here](https://thimpress.com/knowledge-base/how-to-increase-maximum-execution-time-for-wordpress-site/)).
 
 == Changelog ==
+
+= 1.1.2 =
+* Fix Smart File Time on Windows server
 
 = 1.1.1 =
 * Reduce the maximum number of items to import per batch from 20 to 10.
