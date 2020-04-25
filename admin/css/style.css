@@ -44,7 +44,7 @@
 
 .main-media-sync-page .media-sync-button-holder .media-sync-dry-run-holder {
     display: block;
-    padding: 12px 0 0;
+    padding: 0 0 25px;
 }
 .main-media-sync-page .media-sync-button-holder .media-sync-dry-run-holder label {
     display: inline-block;

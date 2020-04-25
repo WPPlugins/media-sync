@@ -25,6 +25,7 @@ Files that are ignored:
 - index.php,
 - various hidden files,
 - WP generated thumbnails - anything ending with for example -100x100.jpg.
+This is now configurable with a custom hook function and it can totally overwrite these rules or add additional ones.
 
 
 == Installation ==
@@ -41,9 +42,19 @@ Files that are ignored:
 
 == Frequently Asked Questions ==
 Q: Stuck at importing / spins endlessly
-A: Please try to increase `max_execution_time` in `php.ini` on server (as described [here](https://thimpress.com/knowledge-base/how-to-increase-maximum-execution-time-for-wordpress-site/)).
+A: Please try to increase `max_execution_time` in `php.ini` on server (as described [here](https://thimpress.com/knowledge-base/how-to-increase-maximum-execution-time-for-wordpress-site/)). Or if you have too many files, try going to Settings -> Media Sync and change "Scan directory" to some inner folder.
+
+Q: Files not showing up in Media Library
+A: Please make sure "Dry Run" option is NOT checked. This is a safety mechanism to make sure you know what you're doing, so be careful, try it first with just one file.
+
+Q: Doesn't work
+A: Please first try to turn on debugging by adding this: `define('WP_DEBUG', true);` to your `wp-config.php` and check [Network tab in Chrome DevTools](https://www.section.io/blog/chrome-developer-tools-tutorial-network/) to see what is going on in the background. Then report actual errors since it's hard to help without knowing the error which is causing the problem.
 
 == Changelog ==
+
+= 1.1.3 =
+* New option to set "Scan directory" in settings which will allow checking only certain sub directory.
+* New hook function `media_sync_filter_is_scan_object_ignored` which can be used to overwrite which files are ignored by default or to just skip additional files.
 
 = 1.1.2 =
 * Fix Smart File Time on Windows server
