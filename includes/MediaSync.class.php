@@ -14,6 +14,14 @@ if ( !class_exists( 'MediaSync' ) ) :
 
     class MediaSync
     {
+
+        /**
+         * Since PHP on Windows Server recognizes both backslash ("\") or forward slash ("/"),
+         * and WordPress always uses forward slashes (in it's built in functions),
+         * we'll also always use forward slashes to solve various issues when using Windows Server.
+         */
+        const MEDIA_SYNC_DS = '/';
+
         /**
          * Render main plugin content
          *
@@ -34,7 +42,7 @@ if ( !class_exists( 'MediaSync' ) ) :
             $here = esc_url(get_admin_url(null, 'upload.php?page=media-sync-page'));
 
             $upload_dir_path = self::media_sync_get_uploads_basedir();
-            $uploads_dir = self::media_sync_get_relative_path($upload_dir_path);
+            $relative_path = self::media_sync_get_relative_path($upload_dir_path);
             $no_upload_dir_message = __('Scan directory not found. Please check settings.', 'media-sync');
             ?>
 
@@ -69,7 +77,7 @@ if ( !class_exists( 'MediaSync' ) ) :
 
                                         <p class="media-sync-scan-files-message">
                                             <?= sprintf(__('Use this to see content of upload dir: %s and import files to Media Library.', 'media-sync'),
-                                                '<code title="'.$upload_dir_path.'">'.$uploads_dir.'</code>') ?>
+                                                '<code title="'.$upload_dir_path.'">'.$relative_path.'</code>') ?>
                                         </p>
                                     <?php else: ?>
                                         <p><i><?= $no_upload_dir_message ?></i></p>
@@ -152,7 +160,7 @@ if ( !class_exists( 'MediaSync' ) ) :
 
                             <?php
                             $tree = $upload_dir_path ? self::media_sync_get_list_of_uploads() : array();
-                            $current_dir = get_option( 'ms_sg_scan_sub_dir' ) ? $uploads_dir : null;
+                            $current_dir = get_option( 'ms_sg_scan_sub_dir' ) ? $relative_path : null;
                             ?>
                             <?php if (!empty($tree)) : ?>
                                 <div class="media-sync-table-holder">
@@ -247,7 +255,8 @@ if ( !class_exists( 'MediaSync' ) ) :
                                     <fieldset>
                                         <?php
                                         $upload_dir_path = self::media_sync_get_uploads_basedir(false);
-                                        $relative_path = self::media_sync_get_relative_path($upload_dir_path) . DIRECTORY_SEPARATOR;
+                                        // Since this path is always using forward slashes, we're also adding forward slash ("/")
+                                        $relative_path = self::media_sync_get_relative_path($upload_dir_path) . self::MEDIA_SYNC_DS;
                                         ?>
                                         <span><?= $relative_path ?></span>
                                         <input type="text" value="<?= get_option( 'ms_sg_scan_sub_dir' ) ?>" name="ms_sg_scan_sub_dir" id="ms-sg-scan-sub-dir" />
@@ -487,6 +496,7 @@ if ( !class_exists( 'MediaSync' ) ) :
 
                     if(isset($media_item['file']) && !empty($media_item['file'])) {
 
+                        // This comes from JS and it's taken from checkbox value, which is $item['absolute_path'] from media_sync_get_list_of_files()
                         $absolute_path = $media_item['file'];
                         $relative_path = self::media_sync_get_relative_path($absolute_path);
 
@@ -588,6 +598,7 @@ if ( !class_exists( 'MediaSync' ) ) :
 
                             // Compare the file date with the folder date structure
                             // Try to extract year and month from file path (e.g. "2020/02" or "2020\02")
+                            // But this path is now always using forward slash (even on Windows Server), so we can again use just '/(\d{4})\/(\d{2})/'
                             preg_match('/(\d{4})[\/|\\\\](\d{2})/', $file_path, $matches);
                             if ( !empty($matches) ) {
                                 $year_and_month = $matches[1] . '-' . $matches[2];
@@ -626,6 +637,15 @@ if ( !class_exists( 'MediaSync' ) ) :
         /**
          * Get path of directory used by this plugin as main import directory (uploads dir).
          *
+         * Since PHP on Windows Server recognizes both backslash ("\") or forward slash ("/"),
+         * and WordPress always uses forward slashes (in it's built in functions), we'll also always use forward slashes.
+         *
+         * So "C:\www\WP/wp-content/uploads" becomes "C:/www/WP/wp-content/uploads"
+         *
+         * Returning for example:
+         * * /var/www/WP/wp-content/uploads
+         * * C:/www/WP/wp-content/uploads
+         *
          * @since 1.1.3
          * @param boolean $append_sub_dir Should we append sub dir from settings
          * @return string
@@ -638,16 +658,15 @@ if ( !class_exists( 'MediaSync' ) ) :
                 return null;
             }
 
-            $basedir = $upload_dir['basedir'];
+            // Convert backslashes ("\") to forward slashes ("/")
+            $basedir = wp_normalize_path($upload_dir['basedir']);
 
             // Append sub dir from settings
             $sub_dir = get_option( 'ms_sg_scan_sub_dir' );
             if($append_sub_dir === true && $sub_dir && !empty($sub_dir)) {
-                // Trim spaces and slashes from start and end
-                $sub_dir = ltrim(rtrim(trim($sub_dir), DIRECTORY_SEPARATOR), DIRECTORY_SEPARATOR);
 
-                // Add one slash between base dir and sub dir
-                $base_with_sub = $basedir . DIRECTORY_SEPARATOR . $sub_dir;
+                // Add one forward slash between base dir and sub dir
+                $base_with_sub = $basedir . self::MEDIA_SYNC_DS . trim($sub_dir);
 
                 // Return only if exists
                 if( file_exists($base_with_sub) ) {
@@ -662,17 +681,22 @@ if ( !class_exists( 'MediaSync' ) ) :
 
 
         /**
-         * Get path absolute to WP root.
+         * Get path absolute to WP root. Always using forward slashes ("/").
          *
-         * e.g. /var/www/html/wp-content/uploads -> /wp-content/uploads
+         * e.g. /var/www/WP/wp-content/uploads -> /wp-content/uploads
+         * e.g. C:/www/WP/wp-content/uploads -> /wp-content/uploads
          *
          * @since 1.1.3
-         * @param string $absolute_path Absolute path
+         * @param string $absolute_path Absolute file path. Will be convert to forward slashes ("/").
          * @return string
          */
         static private function media_sync_get_relative_path($absolute_path)
         {
-            return str_replace(get_home_path(), DIRECTORY_SEPARATOR, $absolute_path);
+            // Since get_home_path() and WP in general always use forward slashes, we need to convert it as well
+            $absolute_path = wp_normalize_path($absolute_path);
+
+            // Always using forward slash ("/")
+            return str_replace(get_home_path(), self::MEDIA_SYNC_DS, $absolute_path);
         }
 
 
@@ -691,7 +715,8 @@ if ( !class_exists( 'MediaSync' ) ) :
 
             // Limit scanning to specific sub folder or encoded path (e.g. &sub_dir=2020%2F01)
             if(isset($_GET['sub_dir']) && !empty($_GET['sub_dir'])) {
-                $upload_dir_path = $upload_dir_path . DIRECTORY_SEPARATOR . urldecode($_GET['sub_dir']);
+                // Since this path is always using forward slashes, we're also using forward slash ("/")
+                $upload_dir_path = $upload_dir_path . self::MEDIA_SYNC_DS . urldecode($_GET['sub_dir']);
             }
 
             $associated_filter = isset($_GET['associated-filter']) && !empty($_GET['associated-filter']) ? explode(':', urldecode($_GET['associated-filter'])) : null;
@@ -720,11 +745,14 @@ if ( !class_exists( 'MediaSync' ) ) :
             $tree = array();
             $i = 0;
 
-            foreach ($obj_rdi as $full_path => $file) {
+            foreach ($obj_rdi as $full_file_or_dir_path => $file) {
                 // Skip "." and ".."
                 if ($obj_rdi->isDot()) {
                     continue;
                 }
+
+                // Convert backslashes ("\") to forward slashes ("/")
+                $full_path = wp_normalize_path($full_file_or_dir_path);
 
                 // Only file name
                 $file_name = $file->getFilename();
@@ -749,7 +777,10 @@ if ( !class_exists( 'MediaSync' ) ) :
                     continue;
                 }
 
-                $children = $file->isDir() ? self::media_sync_get_list_of_files($file->getPathname(), $uploads_dir_path, $files_in_db, $associated_filter) : array();
+                // Convert backslashes ("\") to forward slashes ("/")
+                $new_dir_to_scan = wp_normalize_path($file->getPathname());
+
+                $children = $file->isDir() ? self::media_sync_get_list_of_files($new_dir_to_scan, $uploads_dir_path, $files_in_db, $associated_filter) : array();
 
                 if ($file->isDir() && empty($children)) {
                     continue;
@@ -757,9 +788,18 @@ if ( !class_exists( 'MediaSync' ) ) :
 
                 $uid_backup = uniqid('', true);
 
-                $parents_path = ltrim(str_replace($uploads_dir_path, '', $current_dir_path), DIRECTORY_SEPARATOR);
-                $parents = !empty($parents_path) ? explode(DIRECTORY_SEPARATOR, $parents_path) : array();
-                $parent_alias = !empty($parents_path) ? sanitize_title(str_replace(DIRECTORY_SEPARATOR, '_', $parents_path), $uid_backup) : '';
+                // Get current parents, to get for example: "/2012/03"
+                $parents_path = str_replace($uploads_dir_path, '', $current_dir_path);
+
+                // Trim first slash, to get for example: "2012/03"
+                $parents_path = ltrim($parents_path, self::MEDIA_SYNC_DS);
+
+                // Since this path is always using forward slashes, that's what we'll use here
+                $parents = !empty($parents_path) ? explode(self::MEDIA_SYNC_DS, $parents_path) : array();
+
+                // Replace forward slash with "_" and do other cleanup since this will be used as HTML attribute
+                $parent_alias = !empty($parents_path) ? sanitize_title(str_replace(self::MEDIA_SYNC_DS, '_', $parents_path), $uid_backup) : '';
+
                 $alias = sanitize_title($file_name, $uid_backup);
 
 
@@ -775,7 +815,6 @@ if ( !class_exists( 'MediaSync' ) ) :
                 );
 
                 if ($file->isDir()) {
-                    $item['relative_path'] = '';
                     $item['url'] = 'javascript:;';
                 } else {
 
@@ -789,7 +828,6 @@ if ( !class_exists( 'MediaSync' ) ) :
                         continue;
                     }
 
-                    $item['relative_path'] = $relative_path;
                     $item['url'] = get_site_url() . $relative_path;
                     $item['file_id'] = $file_id;
                     $item['file_status'] = $file_status;
@@ -831,7 +869,11 @@ if ( !class_exists( 'MediaSync' ) ) :
 
                 $files = array();
                 foreach ($media_query->posts as $post) {
-                    $files[str_replace(get_site_url(), "", wp_get_attachment_url($post->ID))] = array(
+
+                    // Should already have forward slashes since it's URL
+                    $relative_path = str_replace(get_site_url(), '', wp_get_attachment_url($post->ID));
+
+                    $files[$relative_path] = array(
                         'id' => $post->ID,
                         'name' => $post->post_title,
                         'status' => $post->post_status

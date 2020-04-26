@@ -52,6 +52,12 @@ A: Please first try to turn on debugging by adding this: `define('WP_DEBUG', tru
 
 == Changelog ==
 
+= 1.1.5 =
+* Always convert backslashes ("\") to forward slashes ("/") to fix various issues when using Windows Server.
+
+= 1.1.4 =
+* Important backslash ("\") vs forward slash ("/") fix for use on Windows Server.
+
 = 1.1.3 =
 * New option to set "Scan directory" in settings which will allow checking only certain sub directory.
 * New hook function `media_sync_filter_is_scan_object_ignored` which can be used to overwrite which files are ignored by default or to just skip additional files.
