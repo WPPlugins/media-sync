@@ -52,6 +52,9 @@ A: Please first try to turn on debugging by adding this: `define('WP_DEBUG', tru
 
 == Changelog ==
 
+= 1.1.6 =
+* Slight improvements with error handling in JavaScript
+
 = 1.1.5 =
 * Always convert backslashes ("\") to forward slashes ("/") to fix various issues when using Windows Server.
 
