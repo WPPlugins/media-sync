@@ -430,7 +430,7 @@ if ( !class_exists( 'MediaSync' ) ) :
                         <span class="js-toggle-row media-sync-toggle-row dashicons"></span>
                     <?php endif; ?>
 
-                    <?= $is_link ? '<a href="' . $url . '"' . $url_attr . '>' : '' ?>
+                    <?= $is_link ? '<a href="' . $item['url'] . '"' . $url_attr . '>' : '' ?>
                     <?php if ($item['is_dir'] === true) : ?>
                         <span class="dashicons dashicons-category"></span>
                     <?php endif; ?>
@@ -828,7 +828,8 @@ if ( !class_exists( 'MediaSync' ) ) :
                         continue;
                     }
 
-                    $item['url'] = get_site_url() . $relative_path;
+                    // Encode just file name
+                    $item['url'] = get_site_url() . str_replace('%2F', '/', rawurlencode($relative_path));
                     $item['file_id'] = $file_id;
                     $item['file_status'] = $file_status;
                 }

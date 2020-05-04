@@ -105,8 +105,12 @@ jQuery(document).ready(function($) {
 										console.error("[Media Sync] Error importing: " + item.row_id);
 									}
 
-									// Highlight imported or failed row
-									files.find('#' + item.row_id).addClass('highlight-' + statusClass);
+									try {
+										// Highlight imported or failed row
+										files.find('[id="' + item.row_id + '"]').addClass('highlight-' + statusClass);
+									} catch (highlightError) {
+										console.log('[Media Sync] Could not highlight imported row.', highlightError);
+									}
 								}
 							});
 

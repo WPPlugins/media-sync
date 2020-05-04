@@ -52,6 +52,9 @@ A: Please first try to turn on debugging by adding this: `define('WP_DEBUG', tru
 
 == Changelog ==
 
+= 1.1.7 =
+* Fix issues when importing files containing special characters
+
 = 1.1.6 =
 * Slight improvements with error handling in JavaScript
 
