@@ -97,23 +97,29 @@ if ( !class_exists( 'MediaSync' ) ) :
 
                             <?php if ($scan_files) : ?>
                                 <div class="media-sync-button-holder">
+                                    <a class="button button-primary" href="<?= add_query_arg('scan_files', 1, $here) ?>">
+                                        <?= __('Re-scan', 'media-sync') ?>
+                                    </a>
+                                </div>
+
+                                <div class="media-sync-button-holder">
                                     <button class="button button-primary js-import-selected"><?= __('Import Selected', 'media-sync') ?></button>
                                     <span class="spinner import-spinner"></span>
+                                </div>
 
-                                    <div class="import-options">
-                                        <?php if ( !!get_option( 'ms_sg_use_dry_run', 1 ) ) : ?>
-                                            <div class="media-sync-dry-run-holder">
-                                                <input type="checkbox" id="dry-run" name="dry_run" checked="checked" />
-                                                <label for="dry-run"><?= __('Dry Run (test without making database changes)', 'media-sync') ?></label>
-                                            </div>
-                                        <?php else: ?>
-                                            <input type="hidden" name="dry_run" value="" />
-                                        <?php endif; ?>
-                                        
-                                        <div class="import-option-date-type">
-                                            <label><?= __('Date/time to set for newly imported files', 'media-sync') ?>:</label>
-                                            <?php self::media_sync_render_post_date_option( 'file_post_date' ) ?>
+                                <div class="import-options">
+                                    <?php if ( !!get_option( 'ms_sg_use_dry_run', 1 ) ) : ?>
+                                        <div class="media-sync-dry-run-holder">
+                                            <input type="checkbox" id="dry-run" name="dry_run" checked="checked" />
+                                            <label for="dry-run"><?= __('Dry Run (test without making database changes)', 'media-sync') ?></label>
                                         </div>
+                                    <?php else: ?>
+                                        <input type="hidden" name="dry_run" value="" />
+                                    <?php endif; ?>
+
+                                    <div class="import-option-date-type">
+                                        <label><?= __('Date/time to set for newly imported files', 'media-sync') ?>:</label>
+                                        <?php self::media_sync_render_post_date_option( 'file_post_date' ) ?>
                                     </div>
                                 </div>
                             <?php endif; ?>
@@ -757,12 +763,16 @@ if ( !class_exists( 'MediaSync' ) ) :
                 // Only file name
                 $file_name = $file->getFilename();
 
+                // It's probably faster to do it with one regex (below)
                 // If it contains image size at the end (i.e. -100x100.jpg)
-                $is_thumb = preg_match('/[_-]\d+x\d+(?=\.[a-z]{3,4}$)/im', $file_name) == true;
+                // $is_thumb = preg_match('/[_-]\d+x\d+(?=\.[a-z]{3,4}$)/im', $file_name) == true;
+                // $is_scaled = preg_match('/-scaled(?=\.[a-z]{3,4}$)/im', $file_name) == true;
 
+                // If it contains image size at the end (i.e. -100x100.jpg) or ends with "-scaled" (also WP generated)
+                $is_thumb_or_scaled = preg_match('/(-scaled|[_-]\d+x\d+)(?=\.[a-z]{3,4}$)/im', $file_name) == true;
 
                 // Default file/folder skipping rules
-                $is_ignored = $file_name == ".DS_Store" || $file_name == ".htaccess" || $file_name == "index.php" || $is_thumb;
+                $is_ignored = $file_name == ".DS_Store" || $file_name == ".htaccess" || $file_name == "index.php" || $is_thumb_or_scaled;
 
                 // Receive external rules for skipping files/folders
                 $is_ignored_external = apply_filters('media_sync_filter_is_scan_object_ignored', $is_ignored, $file );
@@ -871,8 +881,17 @@ if ( !class_exists( 'MediaSync' ) ) :
                 $files = array();
                 foreach ($media_query->posts as $post) {
 
+                    // First try to find original image URL, to get proper URL without "-scaled" part for bigger images
+                    // https://make.wordpress.org/core/2019/10/09/introducing-handling-of-big-images-in-wordpress-5-3/
+                    $file_url = wp_get_original_image_url($post->ID);
+
+                    // If not image, get attachment URL
+                    if(!$file_url) {
+                        $file_url = wp_get_attachment_url($post->ID);
+                    }
+
                     // Should already have forward slashes since it's URL
-                    $relative_path = str_replace(get_site_url(), '', wp_get_attachment_url($post->ID));
+                    $relative_path = str_replace(get_site_url(), '', $file_url);
 
                     $files[$relative_path] = array(
                         'id' => $post->ID,

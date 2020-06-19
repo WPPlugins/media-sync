@@ -52,6 +52,10 @@ A: Please first try to turn on debugging by adding this: `define('WP_DEBUG', tru
 
 == Changelog ==
 
+= 1.1.8 =
+* Fix handling big ("-scaled.jpg") images [introduced in WordPress 5.3](https://make.wordpress.org/core/2019/10/09/introducing-handling-of-big-images-in-wordpress-5-3/). These files will now be skipped and won't be imported multiple times.
+* Add handy "Re-scan" button.
+
 = 1.1.7 =
 * Fix issues when importing files containing special characters
 
