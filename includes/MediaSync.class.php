@@ -23,6 +23,29 @@ if ( !class_exists( 'MediaSync' ) ) :
         const MEDIA_SYNC_DS = '/';
 
         /**
+         * Absolute path to main "uploads" directory.
+         *
+         * @var null
+         */
+        static $upload_dir_path = null;
+
+        /**
+         * Files already in Media Library.
+         *
+         * @var null|array
+         */
+        static $files_in_db = null;
+
+        /**
+         * For showing passed time when debugging.
+         *
+         * @since 1.2.0
+         * @var null|string
+         */
+        static $start_time = null;
+
+
+        /**
          * Render main plugin content
          *
          * @since 0.1.0
@@ -34,6 +57,17 @@ if ( !class_exists( 'MediaSync' ) ) :
             if(!MediaSync::media_sync_user_has_general_access()) {
                 wp_die(__('You do not have sufficient permissions to access this page.', 'media-sync'));
             }
+
+            if(self::media_sync_is_debug()) {
+                @ini_set('display_errors', 1);
+            }
+
+            // 512 MB
+            @ini_set('memory_limit', '512M');
+
+            // 5 min
+            @ini_set('max_execution_time', '300');
+
 
             $scan_files = isset($_GET['scan_files']) && $_GET['scan_files'] == true;
             $associated_filter = isset($_GET['associated-filter']) && !empty($_GET['associated-filter']) ? explode(':', urldecode($_GET['associated-filter'])) : null;
@@ -181,6 +215,10 @@ if ( !class_exists( 'MediaSync' ) ) :
                                     </table>
                                     <span class="spinner is-active table-spinner"></span>
                                 </div>
+
+                                <?php
+                                self::media_sync_render_debug_stats('after table render');
+                                ?>
                             <?php else : ?>
                                 <p class="media-sync-no-results">
                                     <?php if ($missing_from_ml) : ?>
@@ -217,9 +255,11 @@ if ( !class_exists( 'MediaSync' ) ) :
             add_option( 'ms_sg_scan_sub_dir', '' );
             add_option( 'ms_sg_use_dry_run', 1 );
             add_option( 'ms_sg_file_post_date', 'default' );
+            add_option( 'ms_sg_use_debug', 0 );
             register_setting( 'media-sync-settings-group', 'ms_sg_scan_sub_dir' );
             register_setting( 'media-sync-settings-group', 'ms_sg_use_dry_run' );
             register_setting( 'media-sync-settings-group', 'ms_sg_file_post_date' );
+            register_setting( 'media-sync-settings-group', 'ms_sg_use_debug' );
 
             // From Add-On
             do_action('media_sync_extended_advanced_options_register');
@@ -289,6 +329,19 @@ if ( !class_exists( 'MediaSync' ) ) :
                                 </th>
                                 <td>
                                     <?php self::media_sync_render_post_date_option( 'ms_sg_file_post_date' ) ?>
+                                </td>
+                            </tr>
+                            <tr>
+                                <th scope="row">
+                                    <label><?= __('Turn on debugging', 'media-sync') ?></label>
+                                </th>
+                                <td>
+                                    <fieldset>
+                                        <label for="ms-sg-use-debugging">
+                                            <?php $checked = checked( 1, get_option( 'ms_sg_use_debug' ), false ); ?>
+                                            <input type="checkbox" name="ms_sg_use_debug" id="ms-sg-use-debugging" value="1" <?= $checked ?>>
+                                        </label>
+                                    </fieldset>
                                 </td>
                             </tr>
                             <?php
@@ -386,18 +439,18 @@ if ( !class_exists( 'MediaSync' ) ) :
             $has_file_id = isset($item['file_id']) && $item['file_id'] !== false;
             $url = $has_file_id ? esc_url(add_query_arg(array('post' => $item['file_id'], 'action' => 'edit'), get_admin_url(null, 'post.php'))) : $item['url'];
             $url_attr = $item['is_dir'] !== true ? ' target="_blank"' : '';
-            $count_children = count($item['children']);
+            $count_children = $item['count_children'];
+
             $cls = 'media-sync-list-file';
             $cls .= ' is-' . ($item['is_dir'] === true ? 'dir' : 'file');
             $cls .= ' level-' . $item['level'];
             $cls .= ' is-first-level-' . ($item['level'] === 1 ? 'yes' : 'no');
             if ($item['is_dir'] !== true) {
                 $cls .= ' is-in-db-' . ($has_file_id ? 'yes' : 'no');
-            } else {
-                $cls .= ' is-empty-' . ($count_children <= 0 ? 'yes' : 'no');
             }
 
-            $toggle_arrows = true; // This can be made optional
+            // This can be made optional, for a bit different UI
+            $toggle_arrows = true;
             if ($toggle_arrows) {
                 $is_link = $item['is_dir'] !== true;
                 $cls .= ' toggle-arrows-yes';
@@ -445,7 +498,7 @@ if ( !class_exists( 'MediaSync' ) ) :
                         </span>
                     <?= $is_link ? '</a>' : '' ?>
 
-                    <?php if ($item['is_dir'] === true) : ?>
+                    <?php if ($item['is_dir'] === true && $count_children !== null) : ?>
                         <span class="media-sync-num-items"><?= sprintf('(%u %s)', $count_children, $count_children == 1 ? __('item', 'media-sync') : __('items', 'media-sync')) ?></span>
                     <?php endif; ?>
 
@@ -492,7 +545,9 @@ if ( !class_exists( 'MediaSync' ) ) :
                 require_once( ABSPATH . 'wp-admin' . DIRECTORY_SEPARATOR . 'includes' . DIRECTORY_SEPARATOR . 'image.php' );
 
 
-                $files_in_db = self::media_sync_get_files_in_db();
+                if(empty(self::$files_in_db)) {
+                    self::$files_in_db = self::media_sync_get_files_in_db();
+                }
 
 
                 $post_date_type = isset($_POST['file_post_date']) ? $_POST['file_post_date'] : get_option( 'ms_sg_file_post_date', 'default' );
@@ -510,7 +565,7 @@ if ( !class_exists( 'MediaSync' ) ) :
                         // $query = "SELECT COUNT(*) FROM {$wpdb->posts} WHERE guid LIKE '%{$relative_path}'";
                         // $is_in_db = intval($wpdb->get_var($query)) > 0;
 
-                        $is_in_db = isset($files_in_db[$relative_path]) && !empty($files_in_db[$relative_path]);
+                        $is_in_db = isset(self::$files_in_db[$relative_path]) && !empty(self::$files_in_db[$relative_path]);
 
                         // Check if file is already in database
                         if(!$is_in_db) {
@@ -675,7 +730,7 @@ if ( !class_exists( 'MediaSync' ) ) :
                 $base_with_sub = $basedir . self::MEDIA_SYNC_DS . trim($sub_dir);
 
                 // Return only if exists
-                if( file_exists($base_with_sub) ) {
+                if( stream_resolve_include_path($base_with_sub) ) {
                     return $base_with_sub;
                 } else {
                     return null;
@@ -710,24 +765,43 @@ if ( !class_exists( 'MediaSync' ) ) :
          * Scan "uploads" directory and return recursive list of files and directories
          *
          * @since 0.1.0
-         * @return array
+         * @return Generator
          */
         static private function media_sync_get_list_of_uploads()
         {
-            $upload_dir_path = self::media_sync_get_uploads_basedir();
-            if(!$upload_dir_path) {
+            self::$start_time = microtime(true);
+
+            self::$upload_dir_path = self::media_sync_get_uploads_basedir();
+            if(!self::$upload_dir_path) {
                 return array();
             }
 
             // Limit scanning to specific sub folder or encoded path (e.g. &sub_dir=2020%2F01)
             if(isset($_GET['sub_dir']) && !empty($_GET['sub_dir'])) {
                 // Since this path is always using forward slashes, we're also using forward slash ("/")
-                $upload_dir_path = $upload_dir_path . self::MEDIA_SYNC_DS . urldecode($_GET['sub_dir']);
+                self::$upload_dir_path = self::$upload_dir_path . self::MEDIA_SYNC_DS . urldecode($_GET['sub_dir']);
+            }
+
+            if(empty(self::$files_in_db)) {
+                self::$files_in_db = self::media_sync_get_files_in_db();
             }
 
             $associated_filter = isset($_GET['associated-filter']) && !empty($_GET['associated-filter']) ? explode(':', urldecode($_GET['associated-filter'])) : null;
 
-            return self::media_sync_get_list_of_files($upload_dir_path, $upload_dir_path, self::media_sync_get_files_in_db(), $associated_filter);
+
+            // Clear cached files (affecting file_exists, stream_resolve_include_path, etc.)
+            clearstatcache();
+
+            // Show debugging stats if debugging is turned on
+            self::media_sync_render_debug_stats('before uploads directory scan');
+
+            // Get all files - returning Generator (not Array)
+            $tree = self::media_sync_get_list_of_files(self::$upload_dir_path, self::$files_in_db, $associated_filter);
+
+            // Show debugging stats if debugging is turned on
+            self::media_sync_render_debug_stats('after uploads directory scan');
+
+            return $tree;
         }
 
 
@@ -736,32 +810,31 @@ if ( !class_exists( 'MediaSync' ) ) :
          *
          * @since 0.1.0
          * @param string $current_dir_path Changing recursively for each directory that gets iterated
-         * @param string $uploads_dir_path Main "uploads" directory
          * @param array $files_in_db List of files that are already in database
          * @param string $associated_filter Filter by "association", for now it can only be "file missing from media library" (solved by "Import Selected")
-         * @return array
+         * @return Generator
          */
-        static private function media_sync_get_list_of_files($current_dir_path, $uploads_dir_path, $files_in_db, $associated_filter)
+        static private function media_sync_get_list_of_files($current_dir_path, $files_in_db, $associated_filter)
         {
-            if( !file_exists($current_dir_path) ) {
-                return array();
+            if(!self::$upload_dir_path) {
+                yield null;
             }
 
-            $obj_rdi = new RecursiveDirectoryIterator($current_dir_path);
-            $tree = array();
-            $i = 0;
+            // "stream_resolve_include_path" is like "file_exists" but should be quicker
+            if( !stream_resolve_include_path($current_dir_path) ) {
+                yield null;
+            }
 
-            foreach ($obj_rdi as $full_file_or_dir_path => $file) {
-                // Skip "." and ".."
-                if ($obj_rdi->isDot()) {
+            foreach (scandir($current_dir_path) as $key => $file_name) {
+                // Skip ".", "..", etc.
+                if ($file_name == '.' || $file_name == '..' || $file_name == ".DS_Store" || $file_name == ".htaccess" || $file_name == "index.php") {
                     continue;
                 }
 
                 // Convert backslashes ("\") to forward slashes ("/")
-                $full_path = wp_normalize_path($full_file_or_dir_path);
+                $full_path = wp_normalize_path($current_dir_path . "/" . $file_name);
 
-                // Only file name
-                $file_name = $file->getFilename();
+                $isDir = is_dir($full_path);
 
                 // It's probably faster to do it with one regex (below)
                 // If it contains image size at the end (i.e. -100x100.jpg)
@@ -772,13 +845,13 @@ if ( !class_exists( 'MediaSync' ) ) :
                 $is_thumb_or_scaled = preg_match('/(-scaled|[_-]\d+x\d+)(?=\.[a-z]{3,4}$)/im', $file_name) == true;
 
                 // Default file/folder skipping rules
-                $is_ignored = $file_name == ".DS_Store" || $file_name == ".htaccess" || $file_name == "index.php" || $is_thumb_or_scaled;
+                $is_ignored = $is_thumb_or_scaled;
 
                 // Receive external rules for skipping files/folders
-                $is_ignored_external = apply_filters('media_sync_filter_is_scan_object_ignored', $is_ignored, $file );
+                $is_ignored_external = apply_filters('media_sync_filter_is_scan_object_ignored', $is_ignored, $full_path, $file_name);
 
                 // Take custom rule for skipping files/folders from external hook/filter function
-                if( is_bool($is_ignored_external) ) {
+                if (is_bool($is_ignored_external)) {
                     $is_ignored = $is_ignored_external;
                 }
 
@@ -787,19 +860,34 @@ if ( !class_exists( 'MediaSync' ) ) :
                     continue;
                 }
 
-                // Convert backslashes ("\") to forward slashes ("/")
-                $new_dir_to_scan = wp_normalize_path($file->getPathname());
 
-                $children = $file->isDir() ? self::media_sync_get_list_of_files($new_dir_to_scan, $uploads_dir_path, $files_in_db, $associated_filter) : array();
+                $relative_path = self::media_sync_get_relative_path($full_path);
+                $file_in_db = isset($files_in_db[$relative_path]) && !empty($files_in_db[$relative_path]) ?
+                    $files_in_db[$relative_path] : false;
+                $file_id = $file_in_db && !empty($file_in_db['id']) ? $file_in_db['id'] : false;
+                $file_status = $file_in_db && !empty($file_in_db['status']) ? $file_in_db['status'] : false;
 
-                if ($file->isDir() && empty($children)) {
+                if (!$isDir && $associated_filter && $associated_filter[0] == 'missing_from' && $associated_filter[1] == 'media_library' && $file_id !== false) {
                     continue;
                 }
 
-                $uid_backup = uniqid('', true);
+
+                // Ugly, but efficient
+                $children = array();
+
+                if ($isDir) {
+                    $children = self::media_sync_get_list_of_files($full_path, $files_in_db, $associated_filter);
+
+                    if (empty($children)) {
+                        continue;
+                    }
+                }
+
+
+                $file_uid = uniqid('', true);
 
                 // Get current parents, to get for example: "/2012/03"
-                $parents_path = str_replace($uploads_dir_path, '', $current_dir_path);
+                $parents_path = str_replace(self::$upload_dir_path, '', $current_dir_path);
 
                 // Trim first slash, to get for example: "2012/03"
                 $parents_path = ltrim($parents_path, self::MEDIA_SYNC_DS);
@@ -808,52 +896,36 @@ if ( !class_exists( 'MediaSync' ) ) :
                 $parents = !empty($parents_path) ? explode(self::MEDIA_SYNC_DS, $parents_path) : array();
 
                 // Replace forward slash with "_" and do other cleanup since this will be used as HTML attribute
-                $parent_alias = !empty($parents_path) ? sanitize_title(str_replace(self::MEDIA_SYNC_DS, '_', $parents_path), $uid_backup) : '';
+                $parent_alias = !empty($parents_path) ? sanitize_title(str_replace(self::MEDIA_SYNC_DS, '_', $parents_path), $file_uid) : '';
 
-                $alias = sanitize_title($file_name, $uid_backup);
-
+                $alias = sanitize_title($file_name, $file_uid);
 
                 $item = array(
                     'alias' => (!empty($parent_alias) ? $parent_alias . '_' : '') . $alias,
                     'name' => $file_name,
-                    'is_dir' => !!$file->isDir(),
+                    'is_dir' => !!$isDir,
                     'level' => count($parents) + 1,
                     'parent_alias' => $parent_alias,
                     'parents' => $parents,
-                    'children' => $children,
                     'absolute_path' => $full_path
                 );
 
-                if ($file->isDir()) {
+                if ($isDir) {
                     $item['url'] = 'javascript:;';
+                    $item['children'] = $children;
+                    // TODO: Figure out how to count children when using generators (yield)
+                    $item['count_children'] = null;
                 } else {
-
-                    $relative_path = self::media_sync_get_relative_path($full_path);
-                    $file_in_db = isset($files_in_db[$relative_path]) && !empty($files_in_db[$relative_path]) ?
-                        $files_in_db[$relative_path] : false;
-                    $file_id = $file_in_db && !empty($file_in_db['id']) ? $file_in_db['id'] : false;
-                    $file_status = $file_in_db && !empty($file_in_db['status']) ? $file_in_db['status'] : false;
-
-                    if ($associated_filter && $associated_filter[0] == 'missing_from' && $associated_filter[1] == 'media_library' && $file_id !== false) {
-                        continue;
-                    }
-
                     // Encode just file name
                     $item['url'] = get_site_url() . str_replace('%2F', '/', rawurlencode($relative_path));
                     $item['file_id'] = $file_id;
                     $item['file_status'] = $file_status;
+                    $item['children'] = [];
+                    $item['count_children'] = 0;
                 }
 
-                // Add with this "key" for sorting
-                $tree[$alias . '__' . $i] = $item;
-
-                $i++;
+                yield $item;
             }
-
-            // Sort items by key
-            ksort($tree, SORT_NATURAL);
-
-            return $tree;
         }
 
 
@@ -863,48 +935,129 @@ if ( !class_exists( 'MediaSync' ) ) :
          * Caching does not seem to work, disabled for now
          *
          * @since 0.1.0
-         * @param boolean $cache Could be used to skip cache and get new values (only for first import batch for example)
          * @return array
          */
-        static private function media_sync_get_files_in_db($cache = false)
+        static private function media_sync_get_files_in_db()
         {
-            $files_in_db = wp_cache_get('media_sync_get_files_in_db', '', true);
+            $media_query = new WP_Query(array(
+                'post_type' => 'attachment',
+                'post_status' => array('inherit', 'trash'),
+                'posts_per_page' => -1
+            ));
 
-            if ($files_in_db === false || $cache === false) {
+            $files = array();
+            foreach ($media_query->posts as $post) {
 
-                $media_query = new WP_Query(array(
-                    'post_type' => 'attachment',
-                    'post_status' => array('inherit', 'trash'),
-                    'posts_per_page' => -1
-                ));
+                // First try to find original image URL, to get proper URL without "-scaled" part for bigger images
+                // https://make.wordpress.org/core/2019/10/09/introducing-handling-of-big-images-in-wordpress-5-3/
+                $file_url = wp_get_original_image_url($post->ID);
 
-                $files = array();
-                foreach ($media_query->posts as $post) {
-
-                    // First try to find original image URL, to get proper URL without "-scaled" part for bigger images
-                    // https://make.wordpress.org/core/2019/10/09/introducing-handling-of-big-images-in-wordpress-5-3/
-                    $file_url = wp_get_original_image_url($post->ID);
-
-                    // If not image, get attachment URL
-                    if(!$file_url) {
-                        $file_url = wp_get_attachment_url($post->ID);
-                    }
-
-                    // Should already have forward slashes since it's URL
-                    $relative_path = str_replace(get_site_url(), '', $file_url);
-
-                    $files[$relative_path] = array(
-                        'id' => $post->ID,
-                        'name' => $post->post_title,
-                        'status' => $post->post_status
-                    );
+                // If not image, get attachment URL
+                if(!$file_url) {
+                    $file_url = wp_get_attachment_url($post->ID);
                 }
 
-                $files_in_db = $files;
-                wp_cache_set('media_sync_get_files_in_db', $files_in_db, '', 600);
+                // Should already have forward slashes since it's URL
+                $relative_path = parse_url($file_url, PHP_URL_PATH);
+
+                $files[$relative_path] = array(
+                    'id' => $post->ID,
+                    'name' => $post->post_title,
+                    'status' => $post->post_status
+                );
             }
 
-            return $files_in_db;
+            return $files;
+        }
+
+
+        /**
+         * Show debugging stats.
+         *
+         * @since 1.2.0
+         * @param string $event When are we showing these stats
+         * @return void
+         */
+        static public function media_sync_render_debug_stats($event)
+        {
+            if(!$event || !self::media_sync_is_debug()) {
+                return null;
+            }
+
+            $mem_usage = memory_get_usage();
+            $mem_limit = self::media_sync_get_memory_limit();
+            $limit_percentage = $mem_usage * 100 / $mem_limit;
+            ?>
+            <div class="media-sync-debugging-stats">
+                <div class="media-sync-debugging-title">Debugging <strong><?= $event ?></strong>:</div>
+                <div class="media-sync-debugging-stat-row">
+                    Peak memory usage: <?= memory_get_peak_usage(true) / 1024 / 1024 ?> MB / <?= memory_get_peak_usage(true) / 1024 ?> KB
+                </div>
+                <div class="media-sync-debugging-stat-row">
+                    Memory usage: <?= round($mem_usage / 1024 / 1024) ?> MB / <?= round($mem_usage / 1024) ?> KB
+                    (<?= round($limit_percentage) ?>% of the available memory: <?= round($mem_limit / 1024 / 1024) ?> MB / <?= round($mem_limit / 1024) ?> KB)
+                </div>
+                <div class="media-sync-debugging-stat-row">
+                    Time since start: <?= self::$start_time > 0 ? microtime(true) - self::$start_time : 0 ?> seconds
+                </div>
+            </div>
+            <?php
+        }
+
+
+        /**
+         * Parse the memory_limit variable from the php.ini file.
+         *
+         * @since 1.2.0
+         * @return int
+         */
+        static private function media_sync_get_memory_limit()
+        {
+            $limit_string = ini_get('memory_limit');
+            $unit = strtolower(mb_substr($limit_string, -1 ));
+            $bytes = intval(mb_substr($limit_string, 0, -1), 10);
+
+            switch ($unit)
+            {
+                case 'k':
+                    $bytes *= 1024;
+                    break 1;
+
+                case 'm':
+                    $bytes *= 1024 * 1024;
+                    break 1;
+
+                case 'g':
+                    $bytes *= 1024 * 1024 * 1024;
+                    break 1;
+
+                default:
+                    break 1;
+            }
+
+            return $bytes;
+        }
+
+
+        /**
+         * Should debugging be used.
+         *
+         * @since 1.2.0
+         * @return boolean
+         */
+        static public function media_sync_is_debug()
+        {
+            if(isset($_GET['debug'])) {
+                return $_GET['debug'] !== "0";
+            }
+
+            if(!!get_option('ms_sg_use_debug', 1)) {
+                return true;
+            }
+
+            // return defined('WP_DEBUG') && WP_DEBUG;
+
+            return false;
         }
 
         

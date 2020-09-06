@@ -4,7 +4,7 @@
  * Plugin Name: Media Sync
  * Plugin URI: https://wordpress.org/plugins/media-sync/
  * Description: Simple plugin to scan uploads directory and bring files to Media Library.
- * Version: 1.1.8
+ * Version: 1.2.0
  * Author: Erol Živina
  * Author URI: https://github.com/erolsk8
  * License: GPLv2+
@@ -86,7 +86,7 @@ function media_sync_load_admin_scripts( $hook ) {
     wp_enqueue_script( 'media-sync-js-admin-ajax-script', $js_dir . 'ajax_script.js', array('jquery') );
     wp_localize_script( 'media-sync-js-admin-ajax-script', 'ajax_data', array(
         'ajax_url' => admin_url( 'admin-ajax.php' ),
-        'security' => wp_create_nonce( "media_sync_import_files" )
+        'media_sync_import_files_security' => wp_create_nonce( "media_sync_import_files" )
     ));
 
     wp_register_style( 'media-sync-css-admin-style', $css_dir . 'style.css');

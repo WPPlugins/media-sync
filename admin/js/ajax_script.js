@@ -81,7 +81,7 @@ jQuery(document).ready(function($) {
 						url: ajax_data.ajax_url + '?mediaSyncBatch=' + batchCount,
 						data: {
 							'action': 'media_sync_import_files',
-							'security': ajax_data.security,
+							'security': ajax_data.media_sync_import_files_security,
 							'dry_run': dryRun,
 							'file_post_date': filePostDate,
 							'media_items': batch
