@@ -4,7 +4,7 @@
  * Plugin Name: Media Sync
  * Plugin URI: https://wordpress.org/plugins/media-sync/
  * Description: Simple plugin to scan uploads directory and bring files to Media Library.
- * Version: 1.2.0
+ * Version: 1.2.2
  * Author: Erol Živina
  * Author URI: https://github.com/erolsk8
  * License: GPLv2+
@@ -80,16 +80,16 @@ function media_sync_load_admin_scripts( $hook ) {
     $js_dir  = plugin_dir_url( __FILE__ ) . 'admin/js/';
     $css_dir = plugin_dir_url( __FILE__ ) . 'admin/css/';
 
-    wp_register_script( 'media-sync-js-admin-script', $js_dir . 'script.js', array('jquery'), false, true );
+    wp_register_script( 'media-sync-js-admin-script', $js_dir . 'script.js', array('jquery'), '1.2.1', true );
     wp_enqueue_script( 'media-sync-js-admin-script' );
 
-    wp_enqueue_script( 'media-sync-js-admin-ajax-script', $js_dir . 'ajax_script.js', array('jquery') );
+    wp_enqueue_script( 'media-sync-js-admin-ajax-script', $js_dir . 'ajax_script.js', array('jquery'), '1.2.1' );
     wp_localize_script( 'media-sync-js-admin-ajax-script', 'ajax_data', array(
         'ajax_url' => admin_url( 'admin-ajax.php' ),
-        'media_sync_import_files_security' => wp_create_nonce( "media_sync_import_files" )
+        'security' => wp_create_nonce( "media_sync_import_files" )
     ));
 
-    wp_register_style( 'media-sync-css-admin-style', $css_dir . 'style.css');
+    wp_register_style( 'media-sync-css-admin-style', $css_dir . 'style.css', '', '1.2.1');
     wp_enqueue_style( 'media-sync-css-admin-style' );
 }
 

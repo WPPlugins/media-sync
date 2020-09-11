@@ -14,7 +14,8 @@ jQuery(document).ready(function($) {
 			var selectedItems = form.find('.is-file.is-in-db-no input[type="checkbox"]:checked');
 			var items = selectedItems && selectedItems.length ? selectedItems.map(function (index, checkbox) {
 				return {
-					'file': $(checkbox).val(), 'row_id': $(checkbox).attr('data-row-id')
+					'file': $(checkbox).val(),
+					'row_id': $(checkbox).attr('data-row-id')
 				};
 			}).get() : [];
 			var total = items.length;
@@ -67,6 +68,12 @@ jQuery(document).ready(function($) {
 				}
 			}
 
+			function outputError(errorMessage = null, error = null) {
+				console.error("[Media Sync][Import]: " + errorMessage, (error ? error : ''));
+				alert("[Media Sync] " + errorMessage + "\nE:\n" + (error ? error : ''));
+				setActiveStatus(false);
+			}
+
 
 			function runAjax() {
 				// Take new batch
@@ -81,7 +88,7 @@ jQuery(document).ready(function($) {
 						url: ajax_data.ajax_url + '?mediaSyncBatch=' + batchCount,
 						data: {
 							'action': 'media_sync_import_files',
-							'security': ajax_data.media_sync_import_files_security,
+							'security': ajax_data.security,
 							'dry_run': dryRun,
 							'file_post_date': filePostDate,
 							'media_items': batch
@@ -89,10 +96,27 @@ jQuery(document).ready(function($) {
 						dataType: 'json',
 						method: 'POST'
 					}).done(function (data) {
+						try {
 
-						if (data && data.length > 0) {
+							if(!data) {
+								outputError('No response received');
+								return false;
+							}
 
-							$.each(data, function (index, item) {
+							var error = data.hasOwnProperty('error') && data.error ? data.error : null;
+							var errorMessage = data.hasOwnProperty('errorMessage') && data.errorMessage ? data.errorMessage : null;
+
+							if(error || errorMessage) {
+								outputError(errorMessage, error);
+								return false;
+							}
+
+							if(!(data.hasOwnProperty('results') && data.results && data.results.length > 0)) {
+								setActiveStatus(false);
+								return false;
+							}
+
+							$.each(data.results, function (index, item) {
 								if (item.row_id) {
 									var statusClass = 'error';
 
@@ -133,26 +157,27 @@ jQuery(document).ready(function($) {
 
 							// Update progress bar
 							plugin.find('.media-sync-progress').css('width', ((counter / total) * 100) + '%');
+
+							// If all items are imported successfully (last item)
+							if (counter === total) {
+
+								setActiveStatus(false);
+
+								// Show success message
+								plugin.find('.notice-files-imported').addClass('is-visible');
+							}
+
+							// Run again to go through all batches
+							// It's a recursive call to avoid stacking too many "pending" ajax calls,
+							// but async/await or Promise would be much better
+							runAjax();
+
+						} catch(e) {
+							outputError('Error processing results', e);
+							return false;
 						}
-
-						// If all items are imported successfully (last item)
-						if (counter === total) {
-
-							setActiveStatus(false);
-
-							// Show success message
-							plugin.find('.notice-files-imported').addClass('is-visible');
-						}
-
-						// Run again to go through all batches
-						// It's a recursive call to avoid stacking too many "pending" ajax calls,
-						// but async/await or Promise would be much better
-						runAjax();
-
 					}).fail(function (jqXHR, textStatus, errorThrown) {
-						console.error("[Media Sync][Import]: " + textStatus, errorThrown);
-						alert("[Media Sync] " + textStatus + "\nE:\n" + errorThrown);
-						setActiveStatus(false);
+						outputError(textStatus, errorThrown);
 					});
 				}
 			}

@@ -13,13 +13,19 @@ Simple plugin to scan "uploads" directory and bring those files into Media Libra
 
 == Description ==
 
-You can scan all files that are in "uploads" directory and see which ones are actually in Media Library and which ones are just sitting there. Then you can select those that you want to import to database and therefore make them available in Media Library.
+You can scan all files that are in `uploads` directory and see which ones are actually in Media Library and which ones are just sitting there. Then you can select files you want to import to the database and therefore make them available in Media Library.
 
-You can also use FTP to upload your files to "uploads" directory and use this plugin to bring those files into Media Library. There are other plugins that can be used for that, but with this one you can easily select all and import all at once.
+You can also use FTP to upload your files to `uploads` directory and bring those files into Media Library. 
 
 
-= Why I created this plugin =
-I once copied WordPress site to a different server and Media Library ended up being empty, even tho all files were in "uploads" directory and database was copied. So I had to use some other plugin which required me to manually enter each directory and import files in batches per each directory. But I needed something to just import everything at once, so I created this plugin.
+= Disclaimer =
+
+Please first try importing one file to see if it works.
+
+This plugin is focused on scanning, selecting, and importing all files at once. So it might not be great for huge amounts of files, since it can use up a lot of memory. Future versions will hopefully solve that problem. For now, you can try to go to Settings -> Media Sync and set it to scan only a specific directory.
+
+Also, please keep in mind that each WordPress installation is unique, so it's quite possible this plugin will not work in your case. If that happens, please turn on debugging in settings of this plugin, try to figure out why you have that problem, and then describe what you found in the Support section. The more details we have, the more likely is the problem will be solved. 
+
 
 = Ignored files =
 - index.php,
@@ -53,6 +59,12 @@ Q: Doesn't work
 A: Please first try to turn on debugging by adding this: `define('WP_DEBUG', true);` to your `wp-config.php` and check [Network tab in Chrome DevTools](https://www.section.io/blog/chrome-developer-tools-tutorial-network/) to see what is going on in the background. Then report actual errors since it's hard to help without knowing the error which is causing the problem.
 
 == Changelog ==
+
+= 1.2.2 =
+* Fix meta data errors caused by invalid mime types
+
+= 1.2.1 =
+* Much better error handling while importing
 
 = 1.2.0 =
 * Optimized directory scanning to use less memory

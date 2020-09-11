@@ -524,7 +524,7 @@ if ( !class_exists( 'MediaSync' ) ) :
          * Ajax action to import selected files
          *
          * @since 0.1.0
-         * @return void
+         * @return string
          */
         static public function media_sync_import_files()
         {
@@ -545,9 +545,7 @@ if ( !class_exists( 'MediaSync' ) ) :
                 require_once( ABSPATH . 'wp-admin' . DIRECTORY_SEPARATOR . 'includes' . DIRECTORY_SEPARATOR . 'image.php' );
 
 
-                if(empty(self::$files_in_db)) {
-                    self::$files_in_db = self::media_sync_get_files_in_db();
-                }
+                $files_in_db = self::media_sync_get_files_in_db();
 
 
                 $post_date_type = isset($_POST['file_post_date']) ? $_POST['file_post_date'] : get_option( 'ms_sg_file_post_date', 'default' );
@@ -565,47 +563,36 @@ if ( !class_exists( 'MediaSync' ) ) :
                         // $query = "SELECT COUNT(*) FROM {$wpdb->posts} WHERE guid LIKE '%{$relative_path}'";
                         // $is_in_db = intval($wpdb->get_var($query)) > 0;
 
-                        $is_in_db = isset(self::$files_in_db[$relative_path]) && !empty(self::$files_in_db[$relative_path]);
+                        $is_in_db = isset($files_in_db[$relative_path]) && !empty($files_in_db[$relative_path]);
 
                         // Check if file is already in database
                         if(!$is_in_db) {
 
                             // Prepare data to be saved to `wp_posts` and `wp_postmeta`
+                            $attachment = self::media_sync_prepare_attachment_data($absolute_path, $relative_path, $post_date_type);
 
-                            // Check the type of file. We'll use this as the 'post_mime_type'.
-                            $filetype = wp_check_filetype( basename( $absolute_path ), null );
-
-                            // Prepare an array of post data for the attachment.
-                            $attachment = array(
-                                'guid'           => get_site_url() . $relative_path,
-                                'post_mime_type' => $filetype['type'],
-                                'post_title'     => preg_replace( '/\.[^.]+$/', '', basename( $relative_path ) ),
-                                'post_content'   => '',
-                                'post_status'    => 'inherit'
-                            );
-
-                            // Try to get post date based on settings - "Default" option will not set anything, so WP can use defaults
-                            $post_date = self::media_sync_post_date($absolute_path, $post_date_type);
-
-                            if(!empty($post_date)) {
-                                $attachment['post_date'] = $post_date;
-                                $attachment['post_date_gmt'] = $post_date;
+                            if (!$attachment || isset($attachment['error'])) {
+                                echo json_encode($attachment);
+                                wp_die();
                             }
 
+                            // If we're actually importing (creating database records)
                             if(!$dry_run) {
 
                                 // Import file to database (`wp_posts` and `wp_postmeta`)
+                                $import_response = self::media_sync_update_import_to_database($attachment, $absolute_path);
 
-                                // Insert the attachment.
-                                $attach_id = wp_insert_attachment( $attachment, $absolute_path );
+                                // Response array if there are errors or true if success
+                                $is_inserted = $import_response === true;
 
-                                // Generate the metadata for the attachment, and update the database record.
-                                $attach_data = wp_generate_attachment_metadata( $attach_id, $absolute_path );
-                                wp_update_attachment_metadata( $attach_id, $attach_data );
+                                if (!$is_inserted) {
+                                    echo json_encode($import_response);
+                                    wp_die();
+                                }
 
                                 $result[] = array(
                                     'row_id' => $media_item['row_id'],
-                                    'inserted' => !!$attach_id
+                                    'inserted' => $is_inserted
                                 );
                             } else {
                                 $result[] = array(
@@ -618,9 +605,120 @@ if ( !class_exists( 'MediaSync' ) ) :
                 }
             }
 
-            echo json_encode($result);
+            echo json_encode(array(
+                'results' => $result
+            ));
 
             wp_die(); // Must have for Ajax calls
+        }
+
+
+        /**
+         * Prepare data to be imported to `wp_posts` table
+         *
+         * @since 1.2.2
+         *
+         * @param string $absolute_path Absolute path to the file being imported
+         * @param string $relative_path Path relative to the site URL
+         * @param string $post_date_type How to generate post date
+         * @return array
+         */
+        static public function media_sync_prepare_attachment_data($absolute_path, $relative_path, $post_date_type)
+        {
+            try {
+                // Using this because wp_check_filetype() was causing problems
+                $mime_type = mime_content_type($absolute_path);
+
+                // Prepare an array of post data for the attachment.
+                $attachment = array(
+                    'guid'           => get_site_url() . $relative_path,
+                    'post_mime_type' => $mime_type,
+                    'post_title'     => preg_replace( '/\.[^.]+$/', '', basename( $relative_path ) ),
+                    'post_content'   => '',
+                    'post_status'    => 'inherit'
+                );
+
+                // Try to get post date based on settings - "Default" option will not set anything, so WP can use defaults
+                $post_date = self::media_sync_post_date($absolute_path, $post_date_type);
+
+                if(!empty($post_date)) {
+                    $attachment['post_date'] = $post_date;
+                    $attachment['post_date_gmt'] = $post_date;
+                }
+
+                return $attachment;
+            } catch (Exception $e) {
+                return array(
+                    'errorMessage' => __('Error preparing attachment data.', 'media-sync'),
+                    'error' => $e->getMessage()
+                );
+            }
+        }
+
+
+        /**
+         * Returns post date for file being imported based on selected option
+         *
+         * @since 1.2.1
+         *
+         * @param array $attachment Data for `wp_posts` table
+         * @param string $absolute_path Absolute path to the file being imported
+         * @return array|true
+         */
+        static public function media_sync_update_import_to_database($attachment, $absolute_path)
+        {
+            if (!stream_resolve_include_path($absolute_path)) {
+                return array(
+                    'errorMessage' => sprintf(__('File to import not found at path %s.', 'media-sync'), $absolute_path)
+                );
+            }
+
+            // Insert the attachment.
+            try {
+                $attach_id = wp_insert_attachment($attachment, $absolute_path);
+            } catch (Exception $e) {
+                return array(
+                    'errorMessage' => __('Error inserting attachment (`wp_posts` table).', 'media-sync'),
+                    'error' => $e->getMessage()
+                );
+            }
+
+            if (!($attach_id > 0)) {
+
+                // TODO: Revert wp_insert_attachment()?
+
+                return array(
+                    'errorMessage' => __('Attach ID not received for inserted attachment (`wp_posts` table)', 'media-sync')
+                );
+            }
+
+            try {
+                // Generate the metadata for the attachment, and update the database record.
+                $attach_data = wp_generate_attachment_metadata($attach_id, $absolute_path);
+            } catch (Exception $e) {
+                return array(
+                    'errorMessage' => __('Error generating attachment metadata (`wp_postmeta` table).', 'media-sync'),
+                    'error' => $e->getMessage()
+                );
+            }
+
+            if (!$attach_data || empty($attach_data)) {
+                return array(
+                    'errorMessage' => sprintf(__('Attachment metadata could not be generated from %s', 'media-sync'), $absolute_path),
+                    'error' => json_encode($attachment)
+                );
+            }
+
+            try {
+                wp_update_attachment_metadata($attach_id, $attach_data);
+            } catch (Exception $e) {
+                return array(
+                    'errorMessage' => __('Error updating attachment metadata (`wp_postmeta` table).', 'media-sync'),
+                    'error' => $e->getMessage()
+                );
+            }
+
+            return true;
         }
 
 
