@@ -60,6 +60,9 @@ A: Please first try to turn on debugging by adding this: `define('WP_DEBUG', tru
 
 == Changelog ==
 
+= 1.2.3 =
+* Better error handling and fallback when finding mime type
+
 = 1.2.2 =
 * Fix meta data errors caused by invalid mime types
 

@@ -571,7 +571,7 @@ if ( !class_exists( 'MediaSync' ) ) :
                             // Prepare data to be saved to `wp_posts` and `wp_postmeta`
                             $attachment = self::media_sync_prepare_attachment_data($absolute_path, $relative_path, $post_date_type);
 
-                            if (!$attachment || isset($attachment['error'])) {
+                            if (!$attachment || isset($attachment['error']) || isset($attachment['errorMessage'])) {
                                 echo json_encode($attachment);
                                 wp_die();
                             }
@@ -612,6 +612,43 @@ if ( !class_exists( 'MediaSync' ) ) :
             wp_die(); // Must have for Ajax calls
         }
 
+        /**
+         * Find mime type for file being imported
+         *
+         * @since 1.2.3
+         *
+         * @param string $absolute_path Absolute path to the file being imported
+         * @return string|array
+         */
+        static public function media_sync_get_mime_type($absolute_path)
+        {
+            try {
+                $mime_type = '';
+                if (function_exists('mime_content_type')) {
+                    $mime_type = mime_content_type($absolute_path);
+                }
+
+                if (!empty($mime_type)) {
+                    return $mime_type;
+                }
+
+                $file_type = wp_check_filetype(basename($absolute_path), null);
+
+                if(!$file_type['type']) {
+                    return array(
+                        'errorMessage' => sprintf(__('Invalid mime type.', 'media-sync'), $absolute_path),
+                    );
+                }
+
+                return $file_type['type'];
+
+            } catch (Exception $e) {
+                return array(
+                    'errorMessage' => sprintf(__('Error getting mime type.', 'media-sync'), $absolute_path),
+                    'error' => $e->getMessage()
+                );
+            }
+        }
 
         /**
          * Prepare data to be imported to `wp_posts` table
@@ -626,8 +663,11 @@ if ( !class_exists( 'MediaSync' ) ) :
         static public function media_sync_prepare_attachment_data($absolute_path, $relative_path, $post_date_type)
         {
             try {
-                // Using this because wp_check_filetype() was causing problems
-                $mime_type = mime_content_type($absolute_path);
+                $mime_type = self::media_sync_get_mime_type($absolute_path);
+
+                if (isset($mime_type['error']) || isset($mime_type['errorMessage'])) {
+                    return $mime_type;
+                }
 
                 // Prepare an array of post data for the attachment.
                 $attachment = array(
