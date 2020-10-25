@@ -60,6 +60,11 @@ A: Please first try to turn on debugging by adding this: `define('WP_DEBUG', tru
 
 == Changelog ==
 
+= 1.2.4 =
+* Handle files with quotes (apostrophes) or other special characters in the file name.
+* Continue importing other selected files if there was an error with some of the files.
+* Show errors in UI instead of alert.
+
 = 1.2.3 =
 * Better error handling and fallback when finding mime type
 

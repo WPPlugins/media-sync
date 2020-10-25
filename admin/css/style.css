@@ -3,6 +3,14 @@
     color: inherit;
 }
 
+.main-media-sync-page .media-sync-global-errors {
+    padding-top: 10px;
+    padding-bottom: 10px;
+}
+.main-media-sync-page .media-sync-global-errors.hidden {
+    display: none;
+}
+
 .main-media-sync-page .notice pre {
     display: inline;
     margin: 0;
@@ -158,6 +166,12 @@
 .main-media-sync-page tr.media-sync-list-file.highlight-error td,
 .main-media-sync-page tr.media-sync-list-file.highlight-error th {
     background: #fb9e9e;
+}
+
+.main-media-sync-page tr.media-sync-list-file div.error {
+    margin: 10px 0;
+    padding-top: 5px;
+    padding-bottom: 5px;
 }
 
 

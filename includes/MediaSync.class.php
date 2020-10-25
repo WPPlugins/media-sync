@@ -85,6 +85,8 @@ if ( !class_exists( 'MediaSync' ) ) :
 
                 <?php do_action('media_sync_extended_initial_notice'); ?>
 
+                <div class="notice notice-error hidden media-sync-global-errors js-media-sync-error-placeholder"></div>
+
                 <?php if ($scan_files) : ?>
                     <div class="notice notice-error">
                         <p><?= __('Please backup your database! This plugin makes database changes.', 'media-sync') ?></p>
@@ -494,7 +496,7 @@ if ( !class_exists( 'MediaSync' ) ) :
                         <span class="dashicons dashicons-category"></span>
                     <?php endif; ?>
                         <span class="media-sync-file-name">
-                            <?= $item['name'] ?>
+                            <?= $item['display_name'] ?>
                         </span>
                     <?= $is_link ? '</a>' : '' ?>
 
@@ -556,7 +558,7 @@ if ( !class_exists( 'MediaSync' ) ) :
                     if(isset($media_item['file']) && !empty($media_item['file'])) {
 
                         // This comes from JS and it's taken from checkbox value, which is $item['absolute_path'] from media_sync_get_list_of_files()
-                        $absolute_path = $media_item['file'];
+                        $absolute_path = urldecode($media_item['file']);
                         $relative_path = self::media_sync_get_relative_path($absolute_path);
 
                         // It's quicker to get all files already in db and check that array, than to do this query for each file
@@ -572,8 +574,18 @@ if ( !class_exists( 'MediaSync' ) ) :
                             $attachment = self::media_sync_prepare_attachment_data($absolute_path, $relative_path, $post_date_type);
 
                             if (!$attachment || isset($attachment['error']) || isset($attachment['errorMessage'])) {
-                                echo json_encode($attachment);
-                                wp_die();
+                                // It's probably better to just continue importing other files
+                                // echo json_encode($attachment);
+                                // wp_die();
+
+                                // This will mark this file as failed and show error below file name
+                                $result[] = array(
+                                    'row_id' => $media_item['row_id'],
+                                    'inserted' => false,
+                                    'error' => isset($attachment['error']) ? $attachment['error'] : null,
+                                    'errorMessage' => isset($attachment['errorMessage']) ? $attachment['errorMessage'] : null
+                                );
+                                continue;
                             }
 
                             // If we're actually importing (creating database records)
@@ -585,14 +597,17 @@ if ( !class_exists( 'MediaSync' ) ) :
                                 // Response array if there are errors or true if success
                                 $is_inserted = $import_response === true;
 
-                                if (!$is_inserted) {
-                                    echo json_encode($import_response);
-                                    wp_die();
-                                }
+                                // It's probably better to just continue importing other files
+                                //if (!$is_inserted) {
+                                //    echo json_encode($import_response);
+                                //    wp_die();
+                                //}
 
                                 $result[] = array(
                                     'row_id' => $media_item['row_id'],
-                                    'inserted' => $is_inserted
+                                    'inserted' => $is_inserted,
+                                    'error' => isset($import_response['error']) ? $import_response['error'] : null,
+                                    'errorMessage' => isset($import_response['errorMessage']) ? $import_response['errorMessage'] : null
                                 );
                             } else {
                                 $result[] = array(
@@ -636,7 +651,7 @@ if ( !class_exists( 'MediaSync' ) ) :
 
                 if(!$file_type['type']) {
                     return array(
-                        'errorMessage' => sprintf(__('Invalid mime type.', 'media-sync'), $absolute_path),
+                        'errorMessage' => sprintf(__('Invalid mime type for file: %s.', 'media-sync'), $absolute_path),
                     );
                 }
 
@@ -644,7 +659,7 @@ if ( !class_exists( 'MediaSync' ) ) :
 
             } catch (Exception $e) {
                 return array(
-                    'errorMessage' => sprintf(__('Error getting mime type.', 'media-sync'), $absolute_path),
+                    'errorMessage' => sprintf(__('Error getting mime type for file: %s.', 'media-sync'), $absolute_path),
                     'error' => $e->getMessage()
                 );
             }
@@ -689,7 +704,7 @@ if ( !class_exists( 'MediaSync' ) ) :
                 return $attachment;
             } catch (Exception $e) {
                 return array(
-                    'errorMessage' => __('Error preparing attachment data.', 'media-sync'),
+                    'errorMessage' => sprintf(__('Error preparing attachment data for file: %s.', 'media-sync'), $absolute_path),
                     'error' => $e->getMessage()
                 );
             }
@@ -709,7 +724,7 @@ if ( !class_exists( 'MediaSync' ) ) :
         {
             if (!stream_resolve_include_path($absolute_path)) {
                 return array(
-                    'errorMessage' => sprintf(__('File to import not found at path %s.', 'media-sync'), $absolute_path)
+                    'errorMessage' => sprintf(__('File to import not found at path: %s.', 'media-sync'), $absolute_path)
                 );
             }
 
@@ -718,7 +733,7 @@ if ( !class_exists( 'MediaSync' ) ) :
                 $attach_id = wp_insert_attachment($attachment, $absolute_path);
             } catch (Exception $e) {
                 return array(
-                    'errorMessage' => __('Error inserting attachment (`wp_posts` table).', 'media-sync'),
+                    'errorMessage' => sprintf(__('Error inserting attachment (`wp_posts` table) for file: %s.', 'media-sync'), $absolute_path),
                     'error' => $e->getMessage()
                 );
             }
@@ -728,7 +743,7 @@ if ( !class_exists( 'MediaSync' ) ) :
                 // TODO: Revert wp_insert_attachment()?
 
                 return array(
-                    'errorMessage' => __('Attach ID not received for inserted attachment (`wp_posts` table)', 'media-sync')
+                    'errorMessage' => sprintf(__('Attach ID not received for inserted attachment (`wp_posts` table) for file: %s.', 'media-sync'), $absolute_path)
                 );
             }
 
@@ -737,14 +752,14 @@ if ( !class_exists( 'MediaSync' ) ) :
                 $attach_data = wp_generate_attachment_metadata($attach_id, $absolute_path);
             } catch (Exception $e) {
                 return array(
-                    'errorMessage' => __('Error generating attachment metadata (`wp_postmeta` table).', 'media-sync'),
+                    'errorMessage' => sprintf(__('Error generating attachment metadata (`wp_postmeta` table) for file: %s.', 'media-sync'), $absolute_path),
                     'error' => $e->getMessage()
                 );
             }
 
             if (!$attach_data || empty($attach_data)) {
                 return array(
-                    'errorMessage' => sprintf(__('Attachment metadata could not be generated from %s', 'media-sync'), $absolute_path),
+                    'errorMessage' => sprintf(__('Attachment metadata could not be generated from %s.', 'media-sync'), $absolute_path),
                     'error' => json_encode($attachment)
                 );
             }
@@ -753,7 +768,7 @@ if ( !class_exists( 'MediaSync' ) ) :
                 wp_update_attachment_metadata($attach_id, $attach_data);
             } catch (Exception $e) {
                 return array(
-                    'errorMessage' => __('Error updating attachment metadata (`wp_postmeta` table).', 'media-sync'),
+                    'errorMessage' => sprintf(__('Error updating attachment metadata (`wp_postmeta` table) for file: %s.', 'media-sync'), $absolute_path),
                     'error' => $e->getMessage()
                 );
             }
@@ -1040,12 +1055,12 @@ if ( !class_exists( 'MediaSync' ) ) :
 
                 $item = array(
                     'alias' => (!empty($parent_alias) ? $parent_alias . '_' : '') . $alias,
-                    'name' => $file_name,
+                    'display_name' => $file_name,
                     'is_dir' => !!$isDir,
                     'level' => count($parents) + 1,
                     'parent_alias' => $parent_alias,
                     'parents' => $parents,
-                    'absolute_path' => $full_path
+                    'absolute_path' => self::media_sync_url_encode($full_path)
                 );
 
                 if ($isDir) {
@@ -1055,7 +1070,7 @@ if ( !class_exists( 'MediaSync' ) ) :
                     $item['count_children'] = null;
                 } else {
                     // Encode just file name
-                    $item['url'] = get_site_url() . str_replace('%2F', '/', rawurlencode($relative_path));
+                    $item['url'] = get_site_url() . self::media_sync_url_encode($relative_path);
                     $item['file_id'] = $file_id;
                     $item['file_status'] = $file_status;
                     $item['children'] = [];
@@ -1064,6 +1079,18 @@ if ( !class_exists( 'MediaSync' ) ) :
 
                 yield $item;
             }
+        }
+
+        /**
+         * Convert special characters to safe characters but keeping forward slash.
+         *
+         * @param $url
+         * @return string
+         * @since 1.2.4
+         */
+        static private function media_sync_url_encode($url)
+        {
+            return str_replace('%2F', '/', rawurlencode($url));
         }
 
 
