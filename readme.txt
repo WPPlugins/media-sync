@@ -1,9 +1,9 @@
 === Media Sync ===
-Contributors: erolsk8
+Contributors: erolsk8, simonkane
 Donate link: https://www.paypal.me/erolsk8
 Tags: media, uploads, import, ftp, server
 Requires at least: 3.0.1
-Tested up to: 5.5.1
+Tested up to: 5.7
 Requires PHP: 5.5
 Stable tag: trunk
 License: GPLv2+
@@ -18,13 +18,21 @@ You can scan all files that are in `uploads` directory and see which ones are a
 You can also use FTP to upload your files to `uploads` directory and bring those files into Media Library. 
 
 
-= Disclaimer =
+= Disclaimers =
 
-Please first try importing one file to see if it works.
+Please read before adding a support topic. Reviews are not intended for support or suggestions.
 
-This plugin is focused on scanning, selecting, and importing all files at once. So it might not be great for huge amounts of files, since it can use up a lot of memory. Future versions will hopefully solve that problem. For now, you can try to go to Settings -> Media Sync and set it to scan only a specific directory.
+1.  "For developers"
+    This plugin makes database changes (`wp_posts` and `wp_postmeta` tables), and it was primarily developed to help other developers that are aware of the consequences.
 
-Also, please keep in mind that each WordPress installation is unique, so it's quite possible this plugin will not work in your case. If that happens, please turn on debugging in settings of this plugin, try to figure out why you have that problem, and then describe what you found in the Support section. The more details we have, the more likely is the problem will be solved. 
+2.  "1 file first"
+    Please be careful and try to import only one file first, to see if it works.
+
+3.  "All at once"
+    This plugin is focused on scanning, selecting, and importing all files at once. So it might not be great for huge amounts of files, since it can use up a lot of memory. Future versions will hopefully solve that problem. For now, you can try to go to Settings -> Media Sync and set it to scan only a specific directory.
+
+4.  "Your setup is unique"
+    Please keep in mind that each WordPress installation is unique, so it's quite possible this plugin will not work in your case. If that happens, please turn on debugging in settings of this plugin, try to figure out why you have that problem, and then describe what you found in the Support section. The more details we have - it's more likely the problem will be solved.
 
 
 = Ignored files =
@@ -49,16 +57,24 @@ This is now configurable with a custom hook function and it can totally overwrit
 4. Import completed
 
 == Frequently Asked Questions ==
-Q: Stuck at importing / spins endlessly
-A: Please try to increase `max_execution_time` (and/or `memory_limit`) in `php.ini` on server (as described [here](https://thimpress.com/knowledge-base/how-to-increase-maximum-execution-time-for-wordpress-site/)). Or if you have too many files, try going to Settings -> Media Sync and change "Scan directory" to some inner folder.
 
-Q: Files not showing up in Media Library
-A: Please make sure "Dry Run" option is NOT checked. This is a safety mechanism to make sure you know what you're doing, so be careful, try it first with just one file.
+= Stuck at importing / spins endlessly =
 
-Q: Doesn't work
-A: Please first try to turn on debugging by adding this: `define('WP_DEBUG', true);` to your `wp-config.php` and check [Network tab in Chrome DevTools](https://www.section.io/blog/chrome-developer-tools-tutorial-network/) to see what is going on in the background. Then report actual errors since it's hard to help without knowing the error which is causing the problem.
+Please try to increase `max_execution_time` (and/or `memory_limit`) in `php.ini` on server (as described [here](https://thimpress.com/knowledge-base/how-to-increase-maximum-execution-time-for-wordpress-site/)). Or if you have too many files, try going to Settings -> Media Sync and change "Scan directory" to some inner folder.
+
+= Files not showing up in Media Library =
+
+Please make sure "Dry Run" option is NOT checked. This is a safety mechanism to make sure you know what you're doing, so be careful, try it first with just one file.
+
+= Doesn't work =
+
+Please first try to turn on debugging by adding this: `define('WP_DEBUG', true);` to your `wp-config.php` and check [Network tab in Chrome DevTools](https://www.section.io/blog/chrome-developer-tools-tutorial-network/) to see what is going on in the background. Then report actual errors since it's hard to help without knowing the error which is causing the problem.
+
 
 == Changelog ==
+
+= 1.2.5 =
+* New filter hook (`media_sync_filter_before_update_metadata`) which can be used to customize how metadata is updated or to run additional actions after file import.
 
 = 1.2.4 =
 * Handle files with quotes (apostrophes) or other special characters in the file name.

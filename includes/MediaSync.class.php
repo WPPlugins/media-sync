@@ -594,7 +594,7 @@ if ( !class_exists( 'MediaSync' ) ) :
                                 // Import file to database (`wp_posts` and `wp_postmeta`)
                                 $import_response = self::media_sync_update_import_to_database($attachment, $absolute_path);
 
-                                // Response array if there are errors or true if success
+                                // Response is an array if there are errors or true if success
                                 $is_inserted = $import_response === true;
 
                                 // It's probably better to just continue importing other files
@@ -762,6 +762,45 @@ if ( !class_exists( 'MediaSync' ) ) :
                     'errorMessage' => sprintf(__('Attachment metadata could not be generated from %s.', 'media-sync'), $absolute_path),
                     'error' => json_encode($attachment)
                 );
+            }
+
+            try {
+                /**
+                 * Apply this filter to collect additional metadata and/or to run some additional actions,
+                 * e.g. to "auto-connect" items to pages, posts, and WooCommerce products.
+                 * Returning empty data will skip updating metadata (wp_update_attachment_metadata),
+                 * so this filter can also be used to totally overwrite updating attachment metadata.
+                 *
+                 * This filter can be used in a number of different ways:
+                 * 1. to collect additional metadata,
+                 * 2. to run some additional custom actions
+                 *   (e.g. to "auto-connect" items to pages, posts, and WooCommerce products),
+                 * 3. to skip or completely overwrite updating the metadata (`wp_update_attachment_metadata` function),
+                 *   when this filter returns empty data (null).
+                 *
+                 * NOTE:
+                 * Things could break if the filter doesn't return proper attach data
+                 * and it hasn't created/updated the `wp_postmeta` table record (meta_key _wp_attachment_metadata).
+                 *
+                 * @since 1.2.5
+                 *
+                 * @param array $attach_data Data received from WP function: wp_generate_attachment_metadata
+                 * @param int $attach_id
+                 * @return array|null
+                 */
+                $attach_data = apply_filters('media_sync_filter_before_update_metadata', $attach_data, $attach_id);
+            } catch (Exception $e) {
+                return array(
+                    'errorMessage' => sprintf(__('Error processing filter media_sync_filter_before_update_metadata for file: %s.', 'media-sync'), $absolute_path),
+                    'error' => $e->getMessage()
+                );
+            }
+
+            // There is this same validation (if) before "media_sync_filter_before_update_metadata" filter,
+            // so if we end up here, it's because of that filter. Which either already updated metadata,
+            // or doesn't want to update it (basically telling us not to run wp_update_attachment_metadata).
+            if (!$attach_data || empty($attach_data)) {
+                return true;
             }
 
             try {
@@ -1113,12 +1152,15 @@ if ( !class_exists( 'MediaSync' ) ) :
             $files = array();
             foreach ($media_query->posts as $post) {
 
-                // First try to find original image URL, to get proper URL without "-scaled" part for bigger images
-                // https://make.wordpress.org/core/2019/10/09/introducing-handling-of-big-images-in-wordpress-5-3/
-                $file_url = wp_get_original_image_url($post->ID);
+                $file_url = '';
+                if(function_exists('wp_get_original_image_url')) {
+                    // First try to find original image URL, to get proper URL without "-scaled" part for bigger images
+                    // https://make.wordpress.org/core/2019/10/09/introducing-handling-of-big-images-in-wordpress-5-3/
+                    $file_url = wp_get_original_image_url($post->ID);
+                }
 
                 // If not image, get attachment URL
-                if(!$file_url) {
+                if(!$file_url || empty($file_url)) {
                     $file_url = wp_get_attachment_url($post->ID);
                 }
 
