@@ -58,15 +58,36 @@ if ( !class_exists( 'MediaSync' ) ) :
                 wp_die(__('You do not have sufficient permissions to access this page.', 'media-sync'));
             }
 
-            if(self::media_sync_is_debug()) {
+            $is_debug = self::media_sync_is_debug();
+            if($is_debug) {
                 @ini_set('display_errors', 1);
+
+                // Enable WP_DEBUG mode
+                if ( !defined('WP_DEBUG') ) {
+                    define('WP_DEBUG', true);
+                }
+
+                // Enable Debug logging to the /wp-content/debug.log file
+                if ( !defined('WP_DEBUG_LOG') ) {
+                    define('WP_DEBUG_LOG', true);
+                }
+
+                // Enable display of errors and warnings
+                if ( !defined('WP_DEBUG_DISPLAY') ) {
+                    define('WP_DEBUG_DISPLAY', true);
+                }
+
+                // Use dev versions of core JS and CSS files (only needed if you are modifying these core files)
+                if ( !defined('SCRIPT_DEBUG') ) {
+                    define('SCRIPT_DEBUG', true);
+                }
+
+                // 512 MB
+                @ini_set('memory_limit', '512M');
+
+                // 5 min
+                @ini_set('max_execution_time', '300');
             }
-
-            // 512 MB
-            @ini_set('memory_limit', '512M');
-
-            // 5 min
-            @ini_set('max_execution_time', '300');
 
 
             $scan_files = isset($_GET['scan_files']) && $_GET['scan_files'] == true;
@@ -101,6 +122,7 @@ if ( !class_exists( 'MediaSync' ) ) :
                     <form action="<?= $here ?>" method="GET">
                         <input type="hidden" name="page" value="media-sync-page"/>
                         <input type="hidden" name="scan_files" value="<?= $scan_files ?>"/>
+                        <input type="hidden" name="is_debug" value="<?= $is_debug ?>"/>
                         <div class="media-sync-buttons-holder">
                             <?php if (!$scan_files) : ?>
                                 <div class="card">
@@ -163,17 +185,21 @@ if ( !class_exists( 'MediaSync' ) ) :
 
                         <?php if ($scan_files) : ?>
                             <p class="media-sync-state-holder">
-                                <span class="media-sync-progress-holder">
-                                    <span class="media-sync-progress"></span>
-                                </span>
+                                <?php if (!$is_debug) : ?>
+                                    <span class="media-sync-progress-holder">
+                                        <span class="media-sync-progress"></span>
+                                    </span>
+                                <?php endif; ?>
                                 <span class="media-sync-state">
-                                    <span class="media-sync-state-text">
-                                        <?= __('Imported', 'media-sync') ?>
-                                    </span>
-                                    <span class="media-sync-state-number media-sync-imported-count js-media-sync-imported-count">0</span>
-                                    <span class="media-sync-state-text">
-                                        <?= __('out of', 'media-sync') ?>
-                                    </span>
+                                    <?php if (!$is_debug) : ?>
+                                        <span class="media-sync-state-text">
+                                            <?= __('Imported', 'media-sync') ?>
+                                        </span>
+                                        <span class="media-sync-state-number media-sync-imported-count js-media-sync-imported-count">0</span>
+                                        <span class="media-sync-state-text">
+                                            <?= __('out of', 'media-sync') ?>
+                                        </span>
+                                    <?php endif; ?>
                                     <span class="media-sync-state-number media-sync-selected-count js-media-sync-selected-count">0</span>
                                     <span class="media-sync-state-text">
                                         <?= __('selected items', 'media-sync') ?>
@@ -199,6 +225,13 @@ if ( !class_exists( 'MediaSync' ) ) :
                                     </div>
                                 </div>
                             </div>
+
+                            <?php if ($is_debug) : ?>
+                                <div class="media-sync-html-response-holder">
+                                    <div class="media-sync-html-response-title"><?= __('Raw import results', 'media-sync') ?>:</div>
+                                    <div class="media-sync-html-responses js-media-sync-html-responses"></div>
+                                </div>
+                            <?php endif; ?>
 
                             <?php
                             $tree = $upload_dir_path ? self::media_sync_get_list_of_uploads() : array();
@@ -539,7 +572,7 @@ if ( !class_exists( 'MediaSync' ) ) :
             // Get database stuff
             global $wpdb;
 
-            $result = array();
+            $results = array();
 
             if(isset($_POST['media_items']) && !empty($_POST['media_items'])) {
 
@@ -579,7 +612,7 @@ if ( !class_exists( 'MediaSync' ) ) :
                                 // wp_die();
 
                                 // This will mark this file as failed and show error below file name
-                                $result[] = array(
+                                $results[] = array(
                                     'row_id' => $media_item['row_id'],
                                     'inserted' => false,
                                     'error' => isset($attachment['error']) ? $attachment['error'] : null,
@@ -603,14 +636,14 @@ if ( !class_exists( 'MediaSync' ) ) :
                                 //    wp_die();
                                 //}
 
-                                $result[] = array(
+                                $results[] = array(
                                     'row_id' => $media_item['row_id'],
                                     'inserted' => $is_inserted,
                                     'error' => isset($import_response['error']) ? $import_response['error'] : null,
                                     'errorMessage' => isset($import_response['errorMessage']) ? $import_response['errorMessage'] : null
                                 );
                             } else {
-                                $result[] = array(
+                                $results[] = array(
                                     'row_id' => $media_item['row_id'],
                                     'inserted' => true
                                 );
@@ -620,11 +653,44 @@ if ( !class_exists( 'MediaSync' ) ) :
                 }
             }
 
-            echo json_encode(array(
-                'results' => $result
-            ));
+            if (self::media_sync_is_debug()) {
+                foreach ($results as $result) {
+                    echo self::media_sync_render_html_import_result($result);
+                }
+            } else {
+                echo json_encode(array(
+                    'results' => $results
+                ));
+            }
 
             wp_die(); // Must have for Ajax calls
+        }
+
+        /**
+         * Render HTML response for each item.
+         * Used only when debugging is turned on.
+         *
+         * @since 1.2.6
+         * @param array $result
+         * @return void
+         */
+        static public function media_sync_render_html_import_result($result)
+        {
+            $icon = isset($result['inserted']) && $result['inserted'] === true ? "✅" : "❌";
+            $row_id = isset($result['row_id']) ? $result['row_id'] : "";
+            $errors = "";
+            if (isset($result['error']) && !empty($result['error'])) {
+                $errors .= "  [Error]: {$result['error']} ";
+            }
+            if (isset($result['errorMessage']) && !empty($result['errorMessage'])) {
+                $errors .= (!empty($errors) ? "<br />" : "") . "  [Error Message]: {$result['errorMessage']} ";
+            }
+
+            $return = "<div class='media-sync-html-response-item-" . (!empty($errors) ? 'error' : 'success') . "'>";
+            $return .= "{$icon} {$row_id}" . (!empty($errors) ? '<div>' . $errors . '</div>' : '');
+            $return .= "</div>";
+
+            return $return;
         }
 
         /**

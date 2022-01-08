@@ -3,7 +3,7 @@ Contributors: erolsk8, simonkane
 Donate link: https://www.paypal.me/erolsk8
 Tags: media, uploads, import, ftp, server
 Requires at least: 3.0.1
-Tested up to: 5.7
+Tested up to: 5.8.2
 Requires PHP: 5.5
 Stable tag: trunk
 License: GPLv2+
@@ -72,6 +72,9 @@ Please first try to turn on debugging by adding this: `define('WP_DEBUG', true);
 
 
 == Changelog ==
+
+= 1.2.6 =
+* If debugging is turned on, AJAX requests for import are now `html` which is rendered directly in UI.
 
 = 1.2.5 =
 * New filter hook (`media_sync_filter_before_update_metadata`) which can be used to customize how metadata is updated or to run additional actions after file import.

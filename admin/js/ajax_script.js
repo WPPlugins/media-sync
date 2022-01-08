@@ -9,6 +9,7 @@ jQuery(document).ready(function($) {
 
 			var btn = $(this);
 			var form = files.find('form');
+			var isDebug = !!form.find('input[name="is_debug"]').val();
 			var dryRun = !!form.find('input[name="dry_run"]').prop('checked');
 			var filePostDate = form.find('input[name="file_post_date"]:checked').val();
 			var selectedItems = form.find('.is-file.is-in-db-no input[type="checkbox"]:checked');
@@ -41,6 +42,7 @@ jQuery(document).ready(function($) {
 			// Reset stuff
 			plugin.find('.media-sync-progress').css('width', 0);
 			plugin.find('.notice-files-imported').removeClass('is-visible');
+			plugin.find('.js-media-sync-html-responses').html('');
 
 
 			// Clear highlighted rows
@@ -75,7 +77,6 @@ jQuery(document).ready(function($) {
 
 				if(!isItemError) {
 					var errors = "[Media Sync] " + errorMessage + (error ? "\nE:\n" + error : '');
-					// alert(errors);
 					plugin.find('.js-media-sync-error-placeholder').removeClass('hidden').html(errors);
 					setActiveStatus(false);
 				}
@@ -103,7 +104,7 @@ jQuery(document).ready(function($) {
 						'file_post_date': filePostDate,
 						'media_items': batch
 					},
-					dataType: 'json',
+					dataType: isDebug ? 'html' : 'json',
 					method: 'POST'
 				}).done(function (data) {
 					try {
@@ -113,85 +114,91 @@ jQuery(document).ready(function($) {
 							return false;
 						}
 
-						var error = data.hasOwnProperty('error') && data.error ? data.error : null;
-						var errorMessage = data.hasOwnProperty('errorMessage') && data.errorMessage ? data.errorMessage : null;
+						if (isDebug) {
+							plugin.find('.js-media-sync-html-responses').append(data);
+						} else {
 
-						if(error || errorMessage) {
-							outputError('[Backend error] ' + errorMessage, error);
-							return false;
-						}
+							var error = data.hasOwnProperty('error') && data.error ? data.error : null;
+							var errorMessage = data.hasOwnProperty('errorMessage') && data.errorMessage ? data.errorMessage : null;
 
-						if(!(data.hasOwnProperty('results') && data.results && data.results.length > 0)) {
-							setActiveStatus(false);
-							return false;
-						}
-
-						$.each(data.results, function (index, item) {
-							var itemError = item.hasOwnProperty('error') && item.error ? item.error : null;
-							var itemErrorMessage = item.hasOwnProperty('errorMessage') && item.errorMessage ? item.errorMessage : null;
-
-							if(itemError || itemErrorMessage) {
-								outputError('[Item error] ' + itemErrorMessage, itemError, true);
+							if(error || errorMessage) {
+								outputError('[Backend error] ' + errorMessage, error);
+								return false;
 							}
 
-							if (item.hasOwnProperty('row_id') && item.row_id) {
-								var statusClass = 'error';
+							if(!(data.hasOwnProperty('results') && data.results && data.results.length > 0)) {
+								setActiveStatus(false);
+								return false;
+							}
 
-								if (item.inserted === true) {
-									counter++;
-									statusClass = 'success';
+							$.each(data.results, function (index, item) {
+								var itemError = item.hasOwnProperty('error') && item.error ? item.error : null;
+								var itemErrorMessage = item.hasOwnProperty('errorMessage') && item.errorMessage ? item.errorMessage : null;
 
-									console.log("[Media Sync] [" + counter + "] " + (dryRun ? "DRY RUN: " : "Successfully imported: ") + item.row_id);
-								} else {
-									// If we didn't already output the error
-									if(!itemError && !itemErrorMessage) {
-										console.error("[Media Sync] Error importing: " + item.row_id);
-									}
+								if(itemError || itemErrorMessage) {
+									outputError('[Item error] ' + itemErrorMessage, itemError, true);
 								}
 
-								try {
-									var fileRow = files.find('[id="' + item.row_id + '"]');
+								if (item.hasOwnProperty('row_id') && item.row_id) {
+									var statusClass = 'error';
 
-									if(itemError || itemErrorMessage) {
-										var errors = (itemErrorMessage ? itemErrorMessage : '') + (itemError ? '\nE:\n' + itemError : '');
-										fileRow.find('.column-primary').append('<div class="error media-sync-file-error">' + errors + '</div>');
+									if (item.inserted === true) {
+										counter++;
+										statusClass = 'success';
+
+										console.log("[Media Sync] [" + counter + "] " + (dryRun ? "DRY RUN: " : "Successfully imported: ") + item.row_id);
+									} else {
+										// If we didn't already output the error
+										if(!itemError && !itemErrorMessage) {
+											console.error("[Media Sync] Error importing: " + item.row_id);
+										}
 									}
 
-									// Highlight imported or failed row
-									fileRow.addClass('highlight-' + statusClass);
-								} catch (highlightError) {
-									console.log('[Media Sync] Could not highlight imported row.', highlightError);
+									try {
+										var fileRow = files.find('[id="' + item.row_id + '"]');
+
+										if(itemError || itemErrorMessage) {
+											var errors = (itemErrorMessage ? itemErrorMessage : '') + (itemError ? '\nE:\n' + itemError : '');
+											fileRow.find('.column-primary').append('<div class="error media-sync-file-error">' + errors + '</div>');
+										}
+
+										// Highlight imported or failed row
+										fileRow.addClass('highlight-' + statusClass);
+									} catch (highlightError) {
+										console.log('[Media Sync] Could not highlight imported row.', highlightError);
+									}
 								}
+							});
+
+							var animatedCounter = counter;
+
+							// Not really correct progress indicator, it's just animated
+							jQuery({Counter: animatedCounter}).animate({Counter: counter}, {
+								duration: 1000,
+								easing: 'linear',
+								step: function () {
+									// Update "imported" count
+									files.find('.js-media-sync-imported-count').html(Math.ceil(this.Counter));
+								},
+								complete: function () {
+									// Update "imported" count again (sometimes it doesn't set correct value above)
+									files.find('.js-media-sync-imported-count').html(counter);
+								}
+							});
+
+
+							// Update progress bar
+							plugin.find('.media-sync-progress').css('width', ((counter / total) * 100) + '%');
+
+							// If all items are imported successfully (last item)
+							if (counter === total) {
+
+								setActiveStatus(false);
+
+								// Show success message
+								plugin.find('.notice-files-imported').addClass('is-visible');
 							}
-						});
 
-						var animatedCounter = counter;
-
-						// Not really correct progress indicator, it's just animated
-						jQuery({Counter: animatedCounter}).animate({Counter: counter}, {
-							duration: 1000,
-							easing: 'linear',
-							step: function () {
-								// Update "imported" count
-								files.find('.js-media-sync-imported-count').html(Math.ceil(this.Counter));
-							},
-							complete: function () {
-								// Update "imported" count again (sometimes it doesn't set correct value above)
-								files.find('.js-media-sync-imported-count').html(counter);
-							}
-						});
-
-
-						// Update progress bar
-						plugin.find('.media-sync-progress').css('width', ((counter / total) * 100) + '%');
-
-						// If all items are imported successfully (last item)
-						if (counter === total) {
-
-							setActiveStatus(false);
-
-							// Show success message
-							plugin.find('.notice-files-imported').addClass('is-visible');
 						}
 
 						// Run again to go through all batches
@@ -204,6 +211,9 @@ jQuery(document).ready(function($) {
 						return false;
 					}
 				}).fail(function (jqXHR, textStatus, errorThrown) {
+
+					plugin.find('.js-media-sync-html-responses').append(jqXHR.responseText);
+
 					outputError('[AJAX error] ' + textStatus, errorThrown);
 					return false;
 				});
