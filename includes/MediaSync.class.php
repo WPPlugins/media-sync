@@ -1342,7 +1342,7 @@ if ( !class_exists( 'MediaSync' ) ) :
          */
         static public function media_sync_user_has_general_access() 
         {
-            if ( !current_user_can( 'import' ) ) {
+            if ( !current_user_can( 'upload_files' ) ) {
                 return false;
             }
 

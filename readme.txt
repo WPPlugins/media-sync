@@ -73,6 +73,9 @@ Please first try to turn on debugging by adding this: `define('WP_DEBUG', true);
 
 == Changelog ==
 
+= 1.2.7 =
+* Extend plugin access to "Editor" and "Author" roles.
+
 = 1.2.6 =
 * If debugging is turned on, AJAX requests for import are now `html` which is rendered directly in UI.
 
