@@ -12,6 +12,7 @@ jQuery(document).ready(function($) {
 			var isDebug = !!form.find('input[name="is_debug"]').val();
 			var dryRun = !!form.find('input[name="dry_run"]').prop('checked');
 			var filePostDate = form.find('input[name="file_post_date"]:checked').val();
+			var batchSize = parseInt(form.find('input[name="batch_size"]').val());
 			var selectedItems = form.find('.is-file.is-in-db-no input[type="checkbox"]:checked');
 			var items = selectedItems && selectedItems.length ? selectedItems.map(function (index, checkbox) {
 				return {
@@ -23,38 +24,6 @@ jQuery(document).ready(function($) {
 			var batch;
 			var batchCount = 0;
 			var counter = 0;
-
-			if (total <= 0) {
-				return false;
-			}
-
-			// Shouldn't go above 50 because that could reach 30 sec (max was 25 s while testing)
-			// Actually, don't go above 10 items per batch
-			var batchSize = 1;
-			if (total > 10) {
-				batchSize = 5;
-			}
-			if (total > 100) {
-				batchSize = 10;
-			}
-
-
-			// Reset stuff
-			plugin.find('.media-sync-progress').css('width', 0);
-			plugin.find('.notice-files-imported').removeClass('is-visible');
-			plugin.find('.js-media-sync-html-responses').html('');
-
-
-			// Clear highlighted rows
-			files.find('.media-sync-list-file.highlight-success').removeClass('highlight-success');
-			files.find('.media-sync-list-file.highlight-error').removeClass('highlight-error');
-
-			// Clear file errors
-			files.find('.media-sync-file-error').remove();
-
-			// Show progress bar
-			plugin.find('.media-sync-progress-holder').addClass('is-visible');
-
 
 			function setActiveStatus(isActive) {
 				if(isActive) {
@@ -81,6 +50,33 @@ jQuery(document).ready(function($) {
 					setActiveStatus(false);
 				}
 			}
+
+			if (total <= 0) {
+				outputError('No files selected.');
+				return false;
+			}
+
+			if (!(typeof batchSize === 'number' && batchSize > 0)) {
+				outputError('Batch Size needs to be positive number.');
+				return false;
+			}
+
+			// Reset stuff
+			plugin.find('.media-sync-progress').css('width', 0);
+			plugin.find('.notice-files-imported').removeClass('is-visible');
+			plugin.find('.js-media-sync-html-responses').html('');
+			plugin.find('.js-media-sync-error-placeholder').addClass('hidden').html('');
+
+
+			// Clear highlighted rows
+			files.find('.media-sync-list-file.highlight-success').removeClass('highlight-success');
+			files.find('.media-sync-list-file.highlight-error').removeClass('highlight-error');
+
+			// Clear file errors
+			files.find('.media-sync-file-error').remove();
+
+			// Show progress bar
+			plugin.find('.media-sync-progress-holder').addClass('is-visible');
 
 
 			function runAjax() {

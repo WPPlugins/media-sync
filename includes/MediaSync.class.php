@@ -85,8 +85,8 @@ if ( !class_exists( 'MediaSync' ) ) :
                 // 512 MB
                 @ini_set('memory_limit', '512M');
 
-                // 5 min
-                @ini_set('max_execution_time', '300');
+                // 10 min
+                @ini_set('max_execution_time', '600');
             }
 
 
@@ -178,6 +178,20 @@ if ( !class_exists( 'MediaSync' ) ) :
                                     <div class="import-option-date-type">
                                         <label><?= __('Date/time to set for newly imported files', 'media-sync') ?>:</label>
                                         <?php self::media_sync_render_post_date_option( 'file_post_date' ) ?>
+                                    </div>
+
+                                    <div class="import-option-batch-size">
+                                        <label for="batch-size">
+                                            <?= __('Batch Size:', 'media-sync') ?>
+                                            <input type="number" value="10" step="1" min="1" class="small-text" name="batch_size" id="batch-size" />
+                                        </label>
+                                        <p class="description">
+                                            <?= __('The number of files to process per network request.', 'media-sync') ?>
+                                            <?= __('A lower value might avoid some limits of your server (e.g. max_execution_time). ', 'media-sync') ?>
+                                            <br />
+                                            <?= __('If you still get errors, please try disabling other plugins related to files/images.', 'media-sync') ?>
+                                            <?= __('To reduce additional actions related to file uploads (e.g. generating additional thumbnails).', 'media-sync') ?>
+                                        </p>
                                     </div>
                                 </div>
                             <?php endif; ?>

@@ -73,10 +73,13 @@ Please first try to turn on debugging by adding this: `define('WP_DEBUG', true);
 
 == Changelog ==
 
+= 1.3.0 =
+* New option to set custom Batch Size. This might help with errors due to server limits (e.g. max_execution_time).
+
 = 1.2.9 =
 * Fix selecting multiple files without clicking on checkbox (e.g. shift-select).
 * Minor code cleanup.
-* Update supported WordPress version to 6.0.
+* Update supported WordPress version to 6.2.
 
 = 1.2.8 =
 * Create a custom `_msc` record in `wp_postmeta` table to be able to differentiate files imported using this plugin. Could be useful to clean up the database later on.
