@@ -331,3 +331,19 @@
 .media-sync-page-settings .import-option-date-type-item .description {
     margin: 0;
 }
+
+
+.media-sync-settings-button-holder {
+    display: flex;
+    align-items: center;
+    margin: 25px 0;
+}
+.media-sync-settings-button-holder p.submit {
+    display: inline;
+    margin: 0;
+    padding: 0;
+}
+.media-sync-settings-button-holder .spinner {
+    float: none;
+    margin: 0 10px;
+}

@@ -3,7 +3,7 @@ Contributors: erolsk8, simonkane
 Donate link: https://www.paypal.me/erolsk8
 Tags: media, uploads, import, ftp, server
 Requires at least: 3.0.1
-Tested up to: 5.8.2
+Tested up to: 6.2
 Requires PHP: 5.5
 Stable tag: trunk
 License: GPLv2+
@@ -72,6 +72,14 @@ Please first try to turn on debugging by adding this: `define('WP_DEBUG', true);
 
 
 == Changelog ==
+
+= 1.2.9 =
+* Fix selecting multiple files without clicking on checkbox (e.g. shift-select).
+* Minor code cleanup.
+* Update supported WordPress version to 6.0.
+
+= 1.2.8 =
+* Create a custom `_msc` record in `wp_postmeta` table to be able to differentiate files imported using this plugin. Could be useful to clean up the database later on.
 
 = 1.2.7 =
 * Extend plugin access to "Editor" and "Author" roles.

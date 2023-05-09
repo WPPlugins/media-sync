@@ -42,11 +42,15 @@ jQuery(document).ready(function($) {
 		}, 0);
 	});
 
-
-	// When clicked on "select all" checkboxes
+	// Handle "select all" checkboxes events
 	var selectAllCheckboxes = files.find('.check-column-all input[type="checkbox"]');
+
+	// Cancel other stuff added to this element and click event (from WP), because it's quite slow with all of that
 	selectAllCheckboxes.on('click', function(e) {
-		// Cancel other stuff added to this element and click event (from WP), because it's quite slow with all of that
+		e.stopPropagation();
+	});
+
+	selectAllCheckboxes.on('change', function(e) {
 		e.stopPropagation();
 
 		// Checked or not
@@ -61,9 +65,8 @@ jQuery(document).ready(function($) {
 		});
 	});
 
-
-	// Update "selected items" counter when clicked on individual files
-	files.find('.media-sync-list-file.is-file .js-checkbox').on('click', function () {
+	// Update "selected items" counter when selecting individual files
+	files.find('.media-sync-list-file.is-file .js-checkbox').on('change', function () {
 		// Update "selected items" counter
 		files.find('.js-media-sync-selected-count').html(files.find('.is-file.is-in-db-no input[type="checkbox"]:checked').length);
 	});
@@ -89,7 +92,7 @@ jQuery(document).ready(function($) {
 			// If child is dir with expanded children
 			if ($(this).hasClass('is-dir') && $(this).hasClass('with-expanded-children')) {
 				// Trigger click to collapse inner children
-				$(this).find('.js-toggle-row').trigger('click')
+				$(this).find('.js-toggle-row').trigger('click');
 			}
 
 			if (expanded) {

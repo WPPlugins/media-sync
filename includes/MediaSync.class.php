@@ -143,7 +143,7 @@ if ( !class_exists( 'MediaSync' ) ) :
                                 </div>
                                 <div class="card">
                                     <h2 class="title"><?= __('Sync - Media Library', 'media-sync') ?></h2>
-                                    <a class="button button-primary" href="<?= add_query_arg('media_sync_missing_files', 'yes', get_admin_url(null, 'upload.php')) ?>">
+                                    <a class="button button-primary" href="<?= add_query_arg(array('mode' => 'list', 'media_sync_missing_files' => 'yes'), get_admin_url(null, 'upload.php')) ?>">
                                         <?= __('Filter Media Library', 'media-sync') ?>
                                     </a>
 
@@ -317,7 +317,7 @@ if ( !class_exists( 'MediaSync' ) ) :
                 <h1><?= __('Media Sync Settings', 'media-sync') ?></h1>
 
                 <form method="post" action="options.php">
-                    <?php 
+                    <?php
                     // From this plugin
                     settings_fields( 'media-sync-settings-group' );
                     do_settings_sections( 'media-sync-settings-group' );
@@ -325,7 +325,7 @@ if ( !class_exists( 'MediaSync' ) ) :
 
                     <table class="form-table">
                         <tbody>
-                            <?php 
+                            <?php
                             // From this plugin
                             ?>
                             <tr>
@@ -411,21 +411,21 @@ if ( !class_exists( 'MediaSync' ) ) :
             <fieldset>
                 <div class="import-option-date-type-item">
                     <label>
-                        <input type="radio" name="<?= $name ?>" value="default" <? checked( 'default', $selected ) ?>> 
+                        <input type="radio" name="<?= $name ?>" value="default" <?= checked( 'default', $selected ) ?>/>
                         <span><?= __('Default', 'media-sync') ?></span>
                     </label>
                     <p class="description"><?= __('Defaults to what WordPress uses - current time.', 'media-sync') ?></p>
                 </div>
                 <div class="import-option-date-type-item">
                     <label>
-                        <input type="radio" name="<?= $name ?>" value="file_time" <? checked( 'file_time', $selected ) ?>> 
+                        <input type="radio" name="<?= $name ?>" value="file_time" <?= checked( 'file_time', $selected ) ?>/>
                         <span><?= __('File time', 'media-sync') ?></span>
                     </label>
                     <p class="description"><?= __('File modification timestamp - when it was last modified.', 'media-sync') ?></p>
                 </div>
                 <div class="import-option-date-type-item">
                     <label>
-                        <input type="radio" name="<?= $name ?>" value="smart_file_time" <? checked( 'smart_file_time', $selected ) ?>> 
+                        <input type="radio" name="<?= $name ?>" value="smart_file_time" <?= checked( 'smart_file_time', $selected ) ?>/>
                         <span><?= __('Smart file time', 'media-sync') ?></span>
                     </label>
                     <p class="description"><?= sprintf(__('If file timestamp does not match the folder in which it is - it will construct the date/time based on the folder: %s.', 'media-sync'), '{year}-{month}-01 00:00:00') ?></p>
@@ -778,7 +778,7 @@ if ( !class_exists( 'MediaSync' ) ) :
 
 
         /**
-         * Returns post date for file being imported based on selected option
+         * Import file to database (`wp_posts` and `wp_postmeta`)
          *
          * @since 1.2.1
          *
@@ -794,7 +794,7 @@ if ( !class_exists( 'MediaSync' ) ) :
                 );
             }
 
-            // Insert the attachment.
+            // Insert the attachment (`wp_posts` table)
             try {
                 $attach_id = wp_insert_attachment($attachment, $absolute_path);
             } catch (Exception $e) {
@@ -814,7 +814,16 @@ if ( !class_exists( 'MediaSync' ) ) :
             }
 
             try {
-                // Generate the metadata for the attachment, and update the database record.
+                // Create custom meta tag (in `wp_postmeta` table) so that we later know this file was imported using this plugin
+                $media_sync_metadata = 1;
+                $media_sync_metadata = apply_filters('media_sync_filter_before_update_msc_metadata', $media_sync_metadata, $attach_id, $absolute_path);
+                if ($media_sync_metadata) {
+                    add_post_meta($attach_id, '_msc', $media_sync_metadata, true);
+                }
+            } catch (Exception $e) {}
+
+            try {
+                // Generate the metadata for the attachment
                 $attach_data = wp_generate_attachment_metadata($attach_id, $absolute_path);
             } catch (Exception $e) {
                 return array(
@@ -870,6 +879,7 @@ if ( !class_exists( 'MediaSync' ) ) :
             }
 
             try {
+                // Update `wp_postmeta` database record
                 wp_update_attachment_metadata($attach_id, $attach_data);
             } catch (Exception $e) {
                 return array(
