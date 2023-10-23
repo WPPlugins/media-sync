@@ -3,7 +3,7 @@ Contributors: erolsk8, simonkane
 Donate link: https://www.paypal.me/erolsk8
 Tags: media, uploads, import, ftp, server
 Requires at least: 3.0.1
-Tested up to: 6.2
+Tested up to: 6.3
 Requires PHP: 5.5
 Stable tag: trunk
 License: GPLv2+
@@ -39,9 +39,11 @@ Please read before adding a support topic. Reviews are not intended for support 
 - index.php,
 - various hidden files (.DS_Store, .htaccess),
 - WP generated thumbnails (files ending with for example -100x100.jpg),
-- WP generated scaled images (files ending with -scaled).
+- WP generated scaled images (files ending with -scaled),
+- optimized .webp versions of original images (.jpg.webp),
+- retina thumbnails (-100x100@2x.jpg).
 
-This is now configurable with a custom hook function and it can totally overwrite these rules or add additional ones.
+This is now configurable with a custom hook function and it can totally overwrite [these rules](https://regex101.com/r/FeIIvs/1) or add additional ones.
 
 
 == Installation ==
@@ -68,10 +70,13 @@ Please make sure "Dry Run" option is NOT checked. This is a safety mechanism to 
 
 = Doesn't work =
 
-Please first try to turn on debugging by adding this: `define('WP_DEBUG', true);` to your `wp-config.php` and check [Network tab in Chrome DevTools](https://www.section.io/blog/chrome-developer-tools-tutorial-network/) to see what is going on in the background. Then report actual errors since it's hard to help without knowing the error which is causing the problem.
+Please first try to turn on debugging in Settings -> Media Sync and check [Network tab in Chrome DevTools](https://www.section.io/blog/chrome-developer-tools-tutorial-network/) to see what is going on in the background. Then report actual errors since it's hard to help without knowing the error which is causing the problem.
 
 
 == Changelog ==
+
+= 1.3.1 =
+* Ignore optimized .webp versions of original images (e.g. .jpg.webp) and retina thumbnails (e.g. -100x100@2x.jpg) by default. It's still possible to customize it with `media_sync_filter_is_scan_object_ignored` hook.
 
 = 1.3.0 =
 * New option to set custom Batch Size. This might help with errors due to server limits (e.g. max_execution_time).

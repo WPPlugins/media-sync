@@ -810,6 +810,12 @@ if ( !class_exists( 'MediaSync' ) ) :
 
             // Insert the attachment (`wp_posts` table)
             try {
+                $max_execution_time = ini_get('max_execution_time');
+                if ($max_execution_time) {
+                    // Reset execution time so that each file can be processed
+                    set_time_limit($max_execution_time);
+                }
+
                 $attach_id = wp_insert_attachment($attachment, $absolute_path);
             } catch (Exception $e) {
                 return array(
@@ -1118,16 +1124,12 @@ if ( !class_exists( 'MediaSync' ) ) :
 
                 $isDir = is_dir($full_path);
 
-                // It's probably faster to do it with one regex (below)
-                // If it contains image size at the end (i.e. -100x100.jpg)
-                // $is_thumb = preg_match('/[_-]\d+x\d+(?=\.[a-z]{3,4}$)/im', $file_name) == true;
-                // $is_scaled = preg_match('/-scaled(?=\.[a-z]{3,4}$)/im', $file_name) == true;
-
-                // If it contains image size at the end (i.e. -100x100.jpg) or ends with "-scaled" (also WP generated)
-                $is_thumb_or_scaled = preg_match('/(-scaled|[_-]\d+x\d+)(?=\.[a-z]{3,4}$)/im', $file_name) == true;
-
-                // Default file/folder skipping rules
-                $is_ignored = $is_thumb_or_scaled;
+                // Default file skipping rules:
+                // 1. contains image size at the end (e.g. -100x100.jpg), or
+                // 2. ends with "-scaled" (also WP generated), or
+                // 3. retina thumbnail (e.g. -100x100@2x.jpg), or
+                // 4. has .webp after another file type (e.g. .jpg.webp).
+                $is_ignored = preg_match('/(-scaled|[_-]\d+x\d+)|@[2-6]\x(?=\.[a-z]{3,4}$)|\.[a-z]{3,4}.webp/im', $file_name) == true;
 
                 // Receive external rules for skipping files/folders
                 $is_ignored_external = apply_filters('media_sync_filter_is_scan_object_ignored', $is_ignored, $full_path, $file_name);
