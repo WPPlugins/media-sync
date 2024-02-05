@@ -4,9 +4,9 @@
  * Plugin Name: Media Sync
  * Plugin URI: https://wordpress.org/plugins/media-sync/
  * Description: Simple plugin to scan uploads directory and bring files to Media Library.
- * Version: 1.3.3
- * Author: Erol Živina
- * Author URI: https://github.com/erolsk8
+ * Version: 1.4.0
+ * Author: Media Sync Team
+ * Author URI: https://mediasyncplugin.com/?utm_source=wordpress_dashboard&utm_medium=plugins_page&utm_campaign=pdal
  * License: GPLv2+
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain: media-sync
@@ -29,6 +29,7 @@ add_filter( 'plugin_action_links_' . plugin_basename(__FILE__), 'media_sync_link
 function media_sync_link_to_main_plugin_page( $links ) {
     $title = __('Media Sync', 'media-sync');
     $links[] = '<a href="'. esc_url( get_admin_url(null, 'upload.php?page=media-sync-page') ) .'">' . $title . '</a>';
+    $links[] = '<a href="https://mediasyncplugin.com/?utm_source=wordpress_dashboard&utm_medium=plugins_page&utm_campaign=pdl" target="_blank">' . __('Media Sync Pro', 'media-sync') . '</a>';
     return $links;
 }
 
@@ -82,19 +83,22 @@ function media_sync_load_admin_scripts( $hook ) {
         return;
     }
 
+    $plugin_data = get_file_data(__FILE__, array('v' => 'Version'), false);
+    $version = !empty($plugin_data['v']) ? $plugin_data['v'] : '1.2.3';
+
     $js_dir  = plugin_dir_url( __FILE__ ) . 'admin/js/';
     $css_dir = plugin_dir_url( __FILE__ ) . 'admin/css/';
 
-    wp_register_script( 'media-sync-js-admin-script', $js_dir . 'script.js', array('jquery'), '1.2.3', true );
+    wp_register_script( 'media-sync-js-admin-script', $js_dir . 'script.js', array('jquery'), $version, true );
     wp_enqueue_script( 'media-sync-js-admin-script' );
 
-    wp_enqueue_script( 'media-sync-js-admin-ajax-script', $js_dir . 'ajax_script.js', array('jquery'), '1.2.3' );
+    wp_enqueue_script( 'media-sync-js-admin-ajax-script', $js_dir . 'ajax_script.js', array('jquery'), $version );
     wp_localize_script( 'media-sync-js-admin-ajax-script', 'ajax_data', array(
         'ajax_url' => admin_url( 'admin-ajax.php' ),
         'security' => wp_create_nonce( "media_sync_import_files" )
     ));
 
-    wp_register_style( 'media-sync-css-admin-style', $css_dir . 'style.css', '', '1.2.3');
+    wp_register_style( 'media-sync-css-admin-style', $css_dir . 'style.css', '', $version );
     wp_enqueue_style( 'media-sync-css-admin-style' );
 }
 

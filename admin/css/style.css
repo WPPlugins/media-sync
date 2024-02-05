@@ -1,3 +1,8 @@
+.main-media-sync-page,
+.media-sync-page-settings {
+    position: relative;
+}
+
 .main-media-sync-page a:focus {
     box-shadow: none;
     color: inherit;

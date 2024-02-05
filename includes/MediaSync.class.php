@@ -282,9 +282,40 @@ if ( !class_exists( 'MediaSync' ) ) :
                         <?php endif; ?>
                     </form>
                 </div>
+
+                <?= self::fetch_promo_content('/promo-content/') ?>
             </div>
 
             <?php
+        }
+
+
+        /**
+         * Fetch remote content to promote Pro version.
+         * It is external to allow easier promotion changes.
+         *
+         * @param string $page
+         * @return string
+         * @since 1.4.0
+         */
+        static private function fetch_promo_content($page)
+        {
+            $url = 'https://mediasyncplugin.com' . $page;
+
+            // This is not essential content so don't wait too long for this request
+            $response = wp_remote_get($url, array('timeout' => 5));
+
+            if (is_wp_error($response) || wp_remote_retrieve_response_code($response) !== 200) {
+                // In case of error or non-200 response, output nothing
+                return '';
+            }
+
+            $content = wp_remote_retrieve_body($response);
+            if (empty($content)) {
+                return '';
+            }
+
+            return $content;
         }
 
 
@@ -402,6 +433,8 @@ if ( !class_exists( 'MediaSync' ) ) :
 
                     <?php submit_button(); ?>
                 </form>
+
+                <?= self::fetch_promo_content('/promo-content-at-options/') ?>
             </div>
             <?php
         }
