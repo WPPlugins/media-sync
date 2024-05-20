@@ -4,7 +4,7 @@
  * Plugin Name: Media Sync
  * Plugin URI: https://wordpress.org/plugins/media-sync/
  * Description: Simple plugin to scan uploads directory and bring files to Media Library.
- * Version: 1.4.0
+ * Version: 1.4.1
  * Author: Media Sync Team
  * Author URI: https://mediasyncplugin.com/?utm_source=wordpress_dashboard&utm_medium=plugins_page&utm_campaign=pdal
  * License: GPLv2+
@@ -149,7 +149,7 @@ function media_sync_missing_media_library_filter()
     if (!is_admin() || !is_object($scr) || property_exists($scr, 'base') !== true || $scr->base !== 'upload') return;
 
     // Get "missing files" filter from URL
-    $missing = filter_input(INPUT_GET, 'media_sync_missing_files', FILTER_SANITIZE_STRING);
+    $missing = MediaSync::sanitize_input_string(INPUT_GET, 'media_sync_missing_files');
     ?>
     <label for="filter-by-media-sync-missing-files"
         class="screen-reader-text"><?= __('Filter by missing file', 'media-sync') ?></label>
@@ -184,10 +184,10 @@ function media_sync_missing_media_library_apply_filter($query)
     if (!is_admin() || !is_object($scr) || property_exists($scr, 'base') !== true || $scr->base !== 'upload') return;
 
     // Get "missing files" filter from URL
-    $missing = filter_input(INPUT_GET, 'media_sync_missing_files', FILTER_SANITIZE_STRING);
+    $missing = MediaSync::sanitize_input_string(INPUT_GET, 'media_sync_missing_files');
 
     // Skip if "missing files" filter is not applied
-    if (!$missing) {
+    if (empty($missing)) {
         return;
     }
 

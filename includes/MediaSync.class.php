@@ -89,10 +89,9 @@ if ( !class_exists( 'MediaSync' ) ) :
                 @ini_set('max_execution_time', '600');
             }
 
-
-            $scan_files = isset($_GET['scan_files']) && $_GET['scan_files'] == true;
-            $associated_filter = isset($_GET['associated-filter']) && !empty($_GET['associated-filter']) ? explode(':', urldecode($_GET['associated-filter'])) : null;
-            $missing_from_ml = $associated_filter && $associated_filter[0] == 'missing_from' && $associated_filter[1] == 'media_library';
+            $scan_files = self::filter_input_boolean(INPUT_GET, 'scan_files');
+            $associated_filter = self::sanitize_input_string(INPUT_GET, 'associated-filter');
+            $missing_from_ml = $associated_filter && urldecode($associated_filter) === 'missing_from:media_library';
 
             $here = esc_url(get_admin_url(null, 'upload.php?page=media-sync-page'));
 
@@ -449,10 +448,12 @@ if ( !class_exists( 'MediaSync' ) ) :
          */
         static public function media_sync_render_post_date_option($name)
         {
-            $selected = get_option( 'ms_sg_file_post_date' );
-
-            if(isset($_GET['file_post_date'])) { 
-                $selected = $_GET['file_post_date'];
+            $selected = self::sanitize_input_string(INPUT_GET, 'file_post_date');
+            if (empty($selected)) {
+                $selected = get_option( 'ms_sg_file_post_date' );
+            }
+            if (empty($selected)) {
+                $selected = 'default';
             }
             ?>
             <fieldset>
@@ -621,6 +622,7 @@ if ( !class_exists( 'MediaSync' ) ) :
 
             $results = array();
 
+            // We can't apply sanitize_text_field here because file names might contain special characters (e.g. հօվիկ.jpg)
             if(isset($_POST['media_items']) && !empty($_POST['media_items'])) {
 
                 // Make sure that this file is included, as wp_generate_attachment_metadata() depends on it.
@@ -629,9 +631,11 @@ if ( !class_exists( 'MediaSync' ) ) :
 
                 $files_in_db = self::media_sync_get_files_in_db();
 
-
-                $post_date_type = isset($_POST['file_post_date']) ? $_POST['file_post_date'] : get_option( 'ms_sg_file_post_date', 'default' );
-                $dry_run = isset($_POST['dry_run']) && json_decode($_POST['dry_run']) === true;
+                $post_date_type = self::sanitize_input_string(INPUT_POST, 'file_post_date');
+                if (empty($post_date_type)) {
+                    $post_date_type = get_option( 'ms_sg_file_post_date', 'default' );
+                }
+                $dry_run = self::filter_input_boolean(INPUT_POST, 'dry_run');
 
                 foreach ($_POST['media_items'] as $media_item) {
 
@@ -1098,17 +1102,18 @@ if ( !class_exists( 'MediaSync' ) ) :
             }
 
             // Limit scanning to specific sub folder or encoded path (e.g. &sub_dir=2020%2F01)
-            if(isset($_GET['sub_dir']) && !empty($_GET['sub_dir'])) {
+            $sub_dir = self::sanitize_input_string(INPUT_GET, 'sub_dir');
+            if ($sub_dir) {
                 // Since this path is always using forward slashes, we're also using forward slash ("/")
-                self::$upload_dir_path = self::$upload_dir_path . self::MEDIA_SYNC_DS . urldecode($_GET['sub_dir']);
+                self::$upload_dir_path = self::$upload_dir_path . self::MEDIA_SYNC_DS . $sub_dir;
             }
 
             if(empty(self::$files_in_db)) {
                 self::$files_in_db = self::media_sync_get_files_in_db();
             }
 
-            $associated_filter = isset($_GET['associated-filter']) && !empty($_GET['associated-filter']) ? explode(':', urldecode($_GET['associated-filter'])) : null;
-
+            $associated_filter = self::sanitize_input_string(INPUT_GET, 'associated-filter');
+            $is_missing_from_ml_filter = $associated_filter && urldecode($associated_filter) === 'missing_from:media_library';
 
             // Clear cached files (affecting file_exists, stream_resolve_include_path, etc.)
             clearstatcache();
@@ -1117,7 +1122,7 @@ if ( !class_exists( 'MediaSync' ) ) :
             self::media_sync_render_debug_stats('before uploads directory scan');
 
             // Get all files - returning Generator (not Array)
-            $tree = self::media_sync_get_list_of_files(self::$upload_dir_path, self::$files_in_db, $associated_filter);
+            $tree = self::media_sync_get_list_of_files(self::$upload_dir_path, self::$files_in_db, $is_missing_from_ml_filter);
 
             // Show debugging stats if debugging is turned on
             self::media_sync_render_debug_stats('after uploads directory scan');
@@ -1132,10 +1137,10 @@ if ( !class_exists( 'MediaSync' ) ) :
          * @since 0.1.0
          * @param string $current_dir_path Changing recursively for each directory that gets iterated
          * @param array $files_in_db List of files that are already in database
-         * @param string $associated_filter Filter by "association", for now it can only be "file missing from media library" (solved by "Import Selected")
+         * @param bool $is_missing_from_ml_filter Filter by "association"
          * @return Generator
          */
-        static private function media_sync_get_list_of_files($current_dir_path, $files_in_db, $associated_filter)
+        static private function media_sync_get_list_of_files($current_dir_path, $files_in_db, $is_missing_from_ml_filter)
         {
             if(!self::$upload_dir_path) {
                 yield null;
@@ -1184,7 +1189,7 @@ if ( !class_exists( 'MediaSync' ) ) :
                 $file_id = $file_in_db && !empty($file_in_db['id']) ? $file_in_db['id'] : false;
                 $file_status = $file_in_db && !empty($file_in_db['status']) ? $file_in_db['status'] : false;
 
-                if (!$isDir && $associated_filter && $associated_filter[0] == 'missing_from' && $associated_filter[1] == 'media_library' && $file_id !== false) {
+                if (!$isDir && $is_missing_from_ml_filter && $file_id !== false) {
                     continue;
                 }
 
@@ -1193,7 +1198,7 @@ if ( !class_exists( 'MediaSync' ) ) :
                 $children = array();
 
                 if ($isDir) {
-                    $children = self::media_sync_get_list_of_files($full_path, $files_in_db, $associated_filter);
+                    $children = self::media_sync_get_list_of_files($full_path, $files_in_db, $is_missing_from_ml_filter);
 
                     if (empty($children)) {
                         continue;
@@ -1409,8 +1414,8 @@ if ( !class_exists( 'MediaSync' ) ) :
          */
         static public function media_sync_is_debug()
         {
-            if(isset($_GET['debug'])) {
-                return $_GET['debug'] !== "0";
+            if (self::filter_input_boolean(INPUT_GET, 'debug')) {
+                return true;
             }
 
             if(!!get_option('ms_sg_use_debug', 1)) {
@@ -1436,6 +1441,37 @@ if ( !class_exists( 'MediaSync' ) ) :
             }
 
             return true;
+        }
+
+
+        /**
+         * Sanitize a string input from GET or POST request.
+         * Be careful not to strip special characters from file or directory name.
+         *
+         * @param int $type The input type (INPUT_GET, INPUT_POST).
+         * @param string $input_name The name of the input to retrieve and sanitize.
+         * @return string The sanitized string.
+         * @since 1.4.1
+         */
+        static public function sanitize_input_string($type, $input_name)
+        {
+            $value = filter_input( $type, $input_name, FILTER_SANITIZE_FULL_SPECIAL_CHARS ) ?: '';
+
+            return ! empty( $value ) ? sanitize_text_field( $value ) : '';
+        }
+
+
+        /**
+         * Sanitize a boolean input from GET or POST request.
+         *
+         * @param int $type The input type (INPUT_GET, INPUT_POST).
+         * @param string $input_name The name of the input to retrieve and sanitize.
+         * @return bool The sanitized boolean.
+         * @since 1.4.1
+         */
+        static public function filter_input_boolean($type, $input_name)
+        {
+            return (bool) filter_input($type, $input_name, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
         }
     }
 endif; // End if class_exists check.
