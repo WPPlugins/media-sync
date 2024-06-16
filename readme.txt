@@ -3,9 +3,9 @@ Contributors: erolsk8, simonkane
 Donate link: https://mediasyncplugin.com/?utm_source=readme&utm_medium=base_plugin&utm_campaign=donate_link
 Tags: media, uploads, import, ftp, server, migration, automate, sync, library
 Requires at least: 5.3
-Tested up to: 6.4.3
+Tested up to: 6.5.3
 Requires PHP: 7.1
-Stable tag: 1.4.1
+Stable tag: 1.4.2
 License: GPLv2+
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -77,6 +77,12 @@ Please first try to turn on debugging in Settings -> Media Sync and check [Netwo
 
 
 == Changelog ==
+
+= 1.4.2 =
+* Fix enabling or disabling debugging option
+* Fix various issues with paths on Windows servers
+* Remove "Scan directory" option to simplify plugin maintenance and compatibility with Windows servers
+* Tested for WordPress 6.5.3
 
 = 1.4.1 =
 * Fix deprecated warnings with PHP 8.1
