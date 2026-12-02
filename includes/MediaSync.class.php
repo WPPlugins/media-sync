@@ -625,8 +625,8 @@ if ( !class_exists( 'MediaSync' ) ) :
                         // This comes from JS and it's taken from checkbox value, which is $item['absolute_path'] from media_sync_get_list_of_files()
                         $absolute_path = urldecode($media_item['file']);
 
-                        $validated_path = self::media_sync_validate_path($absolute_path);
-                        if ($validated_path === false) {
+                        $is_valid_path = self::media_sync_is_valid_path($absolute_path);
+                        if (!$is_valid_path) {
                             $results[] = array(
                                 'row_id' => $media_item['row_id'],
                                 'inserted' => false,
@@ -634,7 +634,6 @@ if ( !class_exists( 'MediaSync' ) ) :
                             );
                             continue;
                         }
-                        $absolute_path = $validated_path;
 
                         $relative_path = self::media_sync_url_encode(self::media_sync_get_relative_path($absolute_path));
 
@@ -1139,44 +1138,63 @@ if ( !class_exists( 'MediaSync' ) ) :
 
 
         /**
-         * Validate that a path resolves within the uploads directory.
+         * Check that a path is within the uploads directory and written exactly as the scanner lists it.
          *
-         * @since 1.5.0
-         * @param string $path Absolute path to validate
-         * @return string|false Resolved canonical path, or false if invalid
+         * @since 1.5.5
+         * @param string $absolute_path Absolute path to check
+         * @return bool
          */
-        static private function media_sync_validate_path($path)
+        static private function media_sync_is_valid_path($absolute_path)
         {
             // Reject stream wrappers e.g. ftp://, php://
-            if (strpos($path, '://') !== false) {
+            if (strpos($absolute_path, '://') !== false) {
                 return false;
             }
 
             // Reject path traversal sequences
-            if (strpos($path, '..') !== false) {
+            if (strpos($absolute_path, '..') !== false) {
                 return false;
             }
 
+            $upload_dir_path = self::media_sync_get_uploads_basedir();
+
             // Resolve canonical uploads base path
-            $uploads_basedir = realpath(self::media_sync_get_uploads_basedir());
-            if ($uploads_basedir === false) {
+            $real_upload_dir_path = realpath($upload_dir_path);
+            if ($real_upload_dir_path === false) {
                 return false;
             }
 
             // Resolve canonical path (also confirms the path exists on disk)
-            $resolved = realpath($path);
-            if ($resolved === false) {
+            $real_absolute_path = realpath($absolute_path);
+            if ($real_absolute_path === false) {
                 return false;
             }
 
             // Confirm resolved path is within uploads
-            if (strpos($resolved, $uploads_basedir) !== 0) {
+            // (uploads dir itself, or anything starting with "uploads/")
+            $is_within_uploads = $real_absolute_path === $real_upload_dir_path || strpos($real_absolute_path, $real_upload_dir_path . DIRECTORY_SEPARATOR) === 0;
+            if (!$is_within_uploads) {
                 return false;
             }
 
-            return $path;
-        }
+            // Path within uploads, by cutting uploads dir off the start, with forward slashes like WordPress uses
+            // (e.g. "/var/www/wp-content/uploads/2026/12/photo.jpg" -> "/2026/12/photo.jpg")
+            $short_relative_path = str_replace(DIRECTORY_SEPARATOR, '/', substr($real_absolute_path, strlen($real_upload_dir_path)));
 
+            // Main site uploads dir also contains uploads of all other sites ("sites", "sites/2", "sites/3", etc.)
+            $is_sites_path = $short_relative_path === '/sites' || strpos($short_relative_path, '/sites/') === 0;
+            $is_other_site_path = $is_sites_path && is_multisite() && is_main_network() && is_main_site();
+            if ($is_other_site_path) {
+                return false;
+            }
+
+            // Path exactly as the scanner lists it (e.g. "/var/www/wp-content/uploads" + "/2026/12/photo.jpg")
+            $valid_absolute_path = $upload_dir_path . $short_relative_path;
+
+            // Reject a path written differently (e.g. with "/./" or through a symlink),
+            // since "already in Media Library" check would miss it
+            return $valid_absolute_path === $absolute_path;
+        }
 
         /**
          * Get path absolute to WP root. Always using forward slashes.
@@ -1209,21 +1227,22 @@ if ( !class_exists( 'MediaSync' ) ) :
             self::$start_time = microtime(true);
 
             self::$upload_dir_path = self::media_sync_get_uploads_basedir();
-            if(!self::$upload_dir_path) {
+            if (!self::$upload_dir_path) {
                 return array();
             }
 
             // Limit scanning to specific sub folder or encoded path (e.g. &sub_dir=2020%2F01)
             $sub_dir = self::sanitize_input_string(INPUT_GET, 'sub_dir');
             if ($sub_dir) {
-                $sub_dir_validated = self::media_sync_validate_path( self::$upload_dir_path . '/' . $sub_dir );
-                if ( $sub_dir_validated === false ) {
+                $sub_dir_path = self::$upload_dir_path . '/' . $sub_dir;
+                $is_valid_sub_dir = self::media_sync_is_valid_path($sub_dir_path);
+                if (!$is_valid_sub_dir) {
                     return array();
                 }
-                self::$upload_dir_path = $sub_dir_validated;
+                self::$upload_dir_path = $sub_dir_path;
             }
 
-            if(empty(self::$files_in_db)) {
+            if (empty(self::$files_in_db)) {
                 self::$files_in_db = self::media_sync_get_files_in_db();
             }
 
@@ -1267,6 +1286,14 @@ if ( !class_exists( 'MediaSync' ) ) :
                 $full_path = $current_dir_path . '/' . $file_name;
 
                 $isDir = is_dir($full_path);
+
+                // Skip what import would reject anyway, e.g. symlinks (a file already in Media Library could be
+                // imported again under the symlink path, and deleting that attachment would delete the real file),
+                // or "sites" dir with uploads of all other sites on main multisite site
+                $is_valid_path = self::media_sync_is_valid_path($full_path);
+                if (!$is_valid_path) {
+                    continue;
+                }
 
                 // Default file skipping rules:
                 // 1. contains image size at the end (e.g. -100x100.jpg), or

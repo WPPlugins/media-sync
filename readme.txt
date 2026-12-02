@@ -5,7 +5,7 @@ Tags: media, uploads, import, ftp, server
 Requires at least: 5.3
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.5.3
+Stable tag: 1.5.5
 License: GPLv2+
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -77,6 +77,13 @@ Please first try to turn on debugging in Settings -> Media Sync and check [Netwo
 
 
 == Changelog ==
+
+= 1.5.5 =
+* Fix: Import only accepts file paths exactly as listed by the scan, instead of changing them.
+* Symlinks are no longer listed. Root uploads folder that is itself a symlink still works, only inner symlinks are skipped.
+
+= 1.5.4 =
+* Security: Fix file path validation when importing files. Reported by Fernando Bortotti and Akshat Parikh (SN1PER) via WPScan.
 
 = 1.5.3 =
 * Compatibility with WordPress 7.1 client-side media processing. Files that WordPress 7.1 creates alongside an upload (the original HEIC image kept next to its JPEG version, and the video and poster image generated from an animated GIF) are now correctly recognized as already being in the Media Library, so they are not offered for import as duplicates.
@@ -260,6 +267,9 @@ But there are options to choose before importing and also a possibility to overw
 * Initial plugin features
 
 == Upgrade Notice ==
+
+= 1.5.4 =
+Security update: Fix file path validation when importing files. Reported by Fernando Bortotti and Akshat Parikh (SN1PER) via WPScan.
 
 = 1.5.3 =
 Compatibility with WordPress 7.1 client-side media processing. Also recognizes images edited in the Media Library as already imported.
